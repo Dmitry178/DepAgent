@@ -82,6 +82,7 @@ describe("interfaces", () => {
 				"index_dependencies",
 				"check_dependencies",
 				"update_minor_dependencies",
+				"fix_compatibility",
 				"update_major_dependencies",
 			]);
 			const check = result.tools.find(
