@@ -68,6 +68,18 @@ depagent update --major \
   --rule '{"manifestPath":"apps/web/package.json","packages":["typescript"],"strategy":"target-major","targetMajor":6}'
 ```
 
+### `depagent fix compatibility`
+
+Previews compatibility recommendations without changing files:
+
+```bash
+depagent fix compatibility
+```
+
+Use `--apply` only after reviewing the preview to apply safe missing-peer
+recommendations through the detected package manager. Use `--dry-run` to make
+the preview explicit. Ambiguous conflicts are reported for manual review.
+
 ### `depagent mcp`
 
 Starts the MCP server over stdio. Protocol messages are read from stdin and written to stdout. Logs must not corrupt stdout.
