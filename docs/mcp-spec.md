@@ -150,6 +150,29 @@ Rules allow one MCP operation to use different policies in a monorepository:
 }
 ```
 
+## `fix_compatibility`
+
+Purpose: return compatibility recommendations and preview safe missing-peer
+fixes. The tool does not run package-manager commands unless both
+`fixCompatibility: true` and `confirmCompatibilityFixes: true` are supplied.
+
+Input:
+
+```json
+{
+	"projectPath": "string, optional",
+	"manifestPaths": ["string, optional"],
+	"fixCompatibility": "boolean, optional",
+	"confirmCompatibilityFixes": "boolean, optional",
+	"dryRun": "boolean, optional"
+}
+```
+
+Recommendations include the conflict reason, required range, proposed version,
+recommendation kind, and package-manager commands when they can be determined
+safely. Ambiguous conflicts are marked `manual-review`. Ordinary check and
+update tools never apply these fixes.
+
 ## Result shape
 
 ```json
@@ -167,6 +190,17 @@ Rules allow one MCP operation to use different policies in a monorepository:
 	],
 	"changes": [],
 	"warnings": [],
+	"recommendations": [
+		{
+			"kind": "add-peer | manual-review",
+			"manifestPath": "string",
+			"packageName": "string",
+			"peerPackageName": "string",
+			"requiredRange": "string",
+			"reason": "string",
+			"commands": {}
+		}
+	],
 	"logPath": "string, optional",
 	"verification": {
 		"command": "string",
