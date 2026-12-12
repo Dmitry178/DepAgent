@@ -73,6 +73,7 @@ export interface OperationResult {
 	skippedDockerUpdates?: UpdateRecord[];
 	cooldownExclusions?: CooldownExclusion[];
 	compatibility?: CompatibilityIssue[];
+	recommendations?: CompatibilityRecommendation[];
 	verification?: VerificationResult;
 	logPath?: string;
 }
@@ -102,7 +103,28 @@ export interface CompatibilityIssue {
 	peerPackageName: string;
 	requiredRange: string;
 	proposedVersion?: string;
+	currentVersion?: string;
 	message: string;
+}
+
+export type CompatibilityRecommendationKind =
+	| "add-peer"
+	| "hold-current"
+	| "current-major"
+	| "upgrade-peer"
+	| "downgrade-proposed"
+	| "manual-review";
+
+export interface CompatibilityRecommendation {
+	kind: CompatibilityRecommendationKind;
+	manifestPath: string;
+	packageName: string;
+	peerPackageName: string;
+	requiredRange: string;
+	currentVersion?: string;
+	proposedVersion?: string;
+	reason: string;
+	commands?: Record<string, string>;
 }
 
 export interface DiscoveryOptions {
