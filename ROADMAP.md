@@ -186,3 +186,21 @@
 - [x] Add source-preserving Dockerfile and Compose update tests
 - [x] Add configurable ecosystem exclusions for discovery and indexing
 - [x] Add commented Docker exclusion examples to `init` and `init --force`
+
+## v0.2.12: Compatibility recommendations
+
+- [x] Add structured compatibility recommendations
+- [x] Explain compatibility conflicts with required ranges and proposed versions
+- [x] Generate safe package-manager commands for missing npm peers
+- [x] Mark ambiguous compatibility conflicts for manual review
+- [x] Return recommendations in CLI and structured MCP/CI results
+- [x] Add a recommendation preview without file or lockfile changes
+
+## v0.2.13: Explicit compatibility fixes
+
+- [x] Add `depagent fix compatibility` with preview and `--apply` modes
+- [x] Add the MCP `fix_compatibility` tool
+- [x] Require explicit confirmation before applying compatibility fixes
+- [x] Apply only safe missing-peer fixes through the detected package manager
+- [x] Use snapshots and rollback for applied fixes
+- [x] Keep ordinary `check` and `update` free of compatibility-fix mutations
