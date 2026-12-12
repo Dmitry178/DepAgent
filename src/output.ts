@@ -1,5 +1,6 @@
 import type {
 	CompatibilityIssue,
+	CompatibilityRecommendation,
 	OperationResult,
 	UpdateRecord,
 	VerificationResult,
@@ -71,6 +72,7 @@ export interface MachineReadableResult {
 	diagnostics: MachineDiagnostic[];
 	cooldownExclusions: NonNullable<OperationResult["cooldownExclusions"]>;
 	compatibility: CompatibilityIssue[];
+	recommendations: CompatibilityRecommendation[];
 	verification?: VerificationResult;
 	logPath?: string;
 }
@@ -167,6 +169,7 @@ export function machineReadableResult(
 		diagnostics,
 		cooldownExclusions: [...(result.cooldownExclusions ?? [])],
 		compatibility: [...(result.compatibility ?? [])],
+		recommendations: [...(result.recommendations ?? [])],
 		verification: result.verification,
 		logPath: result.logPath,
 	};
