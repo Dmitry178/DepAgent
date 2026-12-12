@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { applyCompatibilityFixes } from "./compatibility-fix.js";
 import { DepAgent } from "./engine.js";
 import { exitCodeForResult, machineReadableResult } from "./output.js";
 import {
@@ -67,6 +68,9 @@ const input = {
 		.describe(
 			"Apply Docker image tag updates. Docker updates are reported but skipped by default.",
 		),
+	fixCompatibility: z.boolean().optional(),
+	confirmCompatibilityFixes: z.boolean().optional(),
+	dryRun: z.boolean().optional(),
 };
 
 const majorInput = {
@@ -246,6 +250,57 @@ export function createMcpServer(): McpServer {
 					noCache: args.refreshCache,
 					includeAll: args.includeAll,
 				});
+			}),
+	);
+	server.registerTool(
+		"fix_compatibility",
+		{
+			description:
+				"Preview compatibility recommendations and, only with explicit confirmation, apply safe missing-peer fixes. This tool never applies ambiguous recommendations.",
+			inputSchema: {
+				...input,
+				fixCompatibility: z
+					.boolean()
+					.optional()
+					.describe("Request compatibility fixes instead of preview only."),
+				confirmCompatibilityFixes: z
+					.boolean()
+					.optional()
+					.describe("Explicitly confirm applying safe compatibility fixes."),
+			},
+		},
+		async (args) =>
+			toolResponse(async () => {
+				const index = await ensureProjectIndex(
+					args.projectPath,
+					args.refreshIndex,
+				);
+				const projectPath = args.projectPath ?? process.cwd();
+				const result = await new DepAgent().check({
+					...args,
+					manifestPaths: args.manifestPaths ?? indexManifestPaths(index),
+					noCache: args.refreshCache,
+					includeAll: true,
+				});
+				const recommendations = result.recommendations ?? [];
+				if (
+					args.fixCompatibility === true &&
+					args.confirmCompatibilityFixes !== true
+				)
+					return {
+						code: "COMPATIBILITY_CONFIRMATION_REQUIRED",
+						requiresConfirmation: true,
+						preview: recommendations,
+					};
+				const fix = await applyCompatibilityFixes(
+					projectPath,
+					recommendations,
+					args.dryRun !== false && args.fixCompatibility !== true,
+				);
+				return {
+					preview: recommendations,
+					...fix,
+				};
 			}),
 	);
 	server.registerTool(
