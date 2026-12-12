@@ -283,4 +283,7 @@ Status: Completed
 
 ## Technical decisions
 
-The implementation should prefer source-preserving parsers or targeted range replacement over serializing a complete parsed object. Every adapter must expose parse, inspect, and update operations without leaking parser details into the core.
+The implementation should prefer source-preserving parsers or targeted
+range replacement over serializing a complete parsed object. Every adapter
+must expose parse, inspect, and update operations without leaking
+parser details into the core.
