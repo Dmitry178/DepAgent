@@ -1,4 +1,5 @@
 import { Command } from "commander";
+import { applyCompatibilityFixes } from "./compatibility-fix.js";
 import { DepAgent } from "./engine.js";
 import { exitCodeForResult, machineReadableResult } from "./output.js";
 import {
@@ -222,6 +223,16 @@ function print(
 		console.error("\nCompatibility:");
 		for (const issue of result.compatibility)
 			console.error(`- ${issue.message}`);
+	}
+	if (result.recommendations?.length) {
+		console.error("\nRecommendations:");
+		for (const recommendation of result.recommendations) {
+			console.error(`- ${recommendation.kind}: ${recommendation.reason}`);
+			for (const [manager, command] of Object.entries(
+				recommendation.commands ?? {},
+			))
+				console.error(`  ${manager}: ${command}`);
+		}
 	}
 	if (result.verification) {
 		const verification = result.verification;
@@ -467,6 +478,58 @@ export async function runCli(argv: string[]): Promise<void> {
 		.action(async () => {
 			await startMcp();
 		});
+	const fix = program
+		.command("fix")
+		.description("apply explicit project fixes");
+	fix
+		.command("compatibility")
+		.description("preview or apply compatibility conflict fixes")
+		.option("--path <dir>", "project directory")
+		.option("--manifest <file>", "limit the operation to one manifest")
+		.option("--apply", "apply only safe fixes after explicit confirmation")
+		.option("--dry-run", "show fixes without changing files")
+		.action(
+			async (options: {
+				path?: string;
+				manifest?: string;
+				apply?: boolean;
+				dryRun?: boolean;
+			}) => {
+				const projectPath = options.path ?? process.cwd();
+				const manifestPaths = options.manifest
+					? [options.manifest]
+					: await requireProjectIndex(projectPath);
+				const checked = await new DepAgent().check({
+					projectPath,
+					manifestPaths,
+					writeLog: false,
+				});
+				const recommendations = checked.recommendations ?? [];
+				if (!recommendations.length) {
+					console.log("No compatibility fixes found.");
+					return;
+				}
+				console.log("Compatibility fix preview:");
+				for (const recommendation of recommendations) {
+					console.log(`- ${recommendation.kind}: ${recommendation.reason}`);
+					for (const [manager, command] of Object.entries(
+						recommendation.commands ?? {},
+					))
+						console.log(`  ${manager}: ${command}`);
+				}
+				if (!options.apply || options.dryRun) return;
+				const result = await applyCompatibilityFixes(
+					projectPath,
+					recommendations,
+					false,
+				);
+				for (const change of result.applied) console.log(`Applied: ${change}`);
+				for (const warning of result.warnings)
+					console.error(`Warning: ${warning}`);
+				for (const skipped of result.skipped)
+					console.log(`Manual review: ${skipped}`);
+			},
+		);
 	if (argv.length <= 2) {
 		console.log(`DepAgent ${PACKAGE_VERSION}`);
 		program.outputHelp();
