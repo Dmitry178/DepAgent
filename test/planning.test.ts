@@ -65,4 +65,25 @@ describe("manifest update planning", () => {
 		expect(plan.report.major).toHaveLength(0);
 		expect(plan.changes).toHaveLength(0);
 	});
+
+	it("plans the current-major update before a major update", () => {
+		const plan = planManifestUpdates("package.json", "npm", [
+			{
+				dependency: dependency("typescript", "^5.9.3", "range"),
+				latestVersion: "7.0.2",
+				minorVersion: "5.9.4",
+			},
+		]);
+
+		expect(plan.report.minor.map((item) => item.latestVersion)).toEqual([
+			"5.9.4",
+		]);
+		expect(plan.report.major.map((item) => item.latestVersion)).toEqual([
+			"7.0.2",
+		]);
+		expect(plan.changes.map((change) => change.nextRange)).toEqual([
+			"^5.9.4",
+			"^7.0.2",
+		]);
+	});
 });
