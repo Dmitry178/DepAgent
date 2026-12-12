@@ -12,6 +12,7 @@ import type {
 export interface LatestDependency {
 	dependency: DependencyRecord;
 	latestVersion: string;
+	minorVersion?: string;
 	majorPath?: MajorUpdatePath;
 	strategy?: UpdateStrategy;
 	targetMajor?: number;
@@ -68,6 +69,21 @@ export function planManifestUpdates(
 		if (item.dependency.constraintKind === "pinned") {
 			report.pinned.push(update);
 			continue;
+		}
+		if (kind === "major" && item.minorVersion) {
+			const minorUpdate: UpdateRecord = {
+				...item.dependency,
+				latestVersion: item.minorVersion,
+				kind: "minor",
+			};
+			report.minor.push(minorUpdate);
+			changes.push({
+				update: minorUpdate,
+				nextRange: preservePrefix(
+					item.dependency.currentRange,
+					item.minorVersion,
+				),
+			});
 		}
 		if (kind === "major") report.major.push(update);
 		else report.minor.push(update);
