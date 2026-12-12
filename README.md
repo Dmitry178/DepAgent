@@ -161,6 +161,8 @@ The `--json` option is retained as an alias. The JSON result has a stable
 - updates with their manifest, ecosystem, current and target versions,
   category, strategy, and migration hints;
 - diagnostics and compatibility issues;
+- structured compatibility recommendations and suggested package-manager
+  commands;
 - `skippedDockerUpdates` when `update` found Docker changes but did not apply
   them because `--include-docker`/`includeDocker` was not set;
 - cooldown exclusions;
@@ -258,6 +260,25 @@ Useful options:
 --cooldown <days>              Exclude versions published within this many days
 --include-docker               Apply Docker image updates; otherwise report them only
 ```
+
+### Compatibility recommendations and fixes
+
+Compatibility conflicts include structured recommendations and, when safe,
+commands for the detected package manager:
+
+```bash
+depagent fix compatibility
+```
+
+The command only shows a preview by default. Apply safe missing-peer fixes with
+explicit opt-in:
+
+```bash
+depagent fix compatibility --apply
+```
+
+Ambiguous conflicts remain marked for manual review. Ordinary `check` and
+`update` commands never apply compatibility fixes automatically.
 
 Warnings and errors are written to
 `.depagent/logs/<date-time>-<command>.log`. The CLI keeps the normal output
