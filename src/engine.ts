@@ -21,6 +21,7 @@ import {
 	readRepositoryConfig,
 } from "./manifest-cache.js";
 import { planManifestUpdates } from "./planning.js";
+import { buildRecommendations } from "./recommendations.js";
 import { RegistryRequestError, RegistryService } from "./registries.js";
 import {
 	classifyUpdate,
@@ -589,6 +590,34 @@ export class DepAgent {
 							latestVersion,
 							dependency.ecosystem,
 						);
+						let minorVersion: string | undefined;
+						if (gap !== null && gap > 0 && this.registry.getVersions) {
+							try {
+								versions ??= await this.registry.getVersions(
+									dependency.ecosystem,
+									dependency.packageName,
+								);
+								const currentMajor = selectVersionForStrategy(
+									dependency.currentVersion,
+									latestVersion,
+									versions,
+									"current-major",
+									undefined,
+									dependency.ecosystem,
+								);
+								if (
+									currentMajor &&
+									classifyUpdate(
+										dependency.currentVersion,
+										currentMajor.version,
+										dependency.ecosystem,
+									) === "minor"
+								)
+									minorVersion = currentMajor.version;
+							} catch {
+								// The major update remains reportable without the version list.
+							}
+						}
 						const rule = manifestRule(dependency);
 						const strategy =
 							rule?.strategy ??
@@ -658,6 +687,7 @@ export class DepAgent {
 						return {
 							dependency,
 							latestVersion: selectedVersion,
+							minorVersion,
 							majorPath,
 							strategy,
 							targetMajor,
@@ -772,6 +802,7 @@ export class DepAgent {
 									packageName: dependency.packageName,
 									peerPackageName,
 									requiredRange,
+									currentVersion: dependency.currentVersion,
 									proposedVersion: peerVersion,
 									message:
 										peerVersion === undefined
@@ -853,6 +884,7 @@ export class DepAgent {
 				),
 			),
 			compatibility,
+			recommendations: await buildRecommendations(projectPath, compatibility),
 		};
 		return options.writeLog === false
 			? result
@@ -892,6 +924,10 @@ function mergeResults(
 		compatibility: [
 			...(left.compatibility ?? []),
 			...(right.compatibility ?? []),
+		],
+		recommendations: [
+			...(left.recommendations ?? []),
+			...(right.recommendations ?? []),
 		],
 	};
 }
