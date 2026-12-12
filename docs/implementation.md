@@ -257,9 +257,9 @@ Status: Completed
 - Expose skipped Docker updates structurally so MCP agents can ask for explicit
   user confirmation before retrying with `includeDocker: true`.
 
-### Phase 2.12: Compatibility recommendations and fixes
+### Phase 2.12: Compatibility recommendations
 
-Status: Planned
+Status: Completed
 
 - Add structured recommendations for compatibility conflicts, including the
   reason, required range, proposed version, and possible action.
@@ -267,10 +267,19 @@ Status: Planned
   workspace scope can be determined safely; otherwise return `manual-review`.
 - Return recommendations in CLI output and structured MCP/CI results.
 - Add a preview workflow that does not run commands or modify manifests.
-- Add a separate, explicitly confirmed `depagent fix compatibility` workflow
-  with `--dry-run` and `--apply` modes.
-- Keep ordinary `check` and `update` non-mutating with respect to compatibility
-  fixes; use snapshots and rollback for applied fixes.
+
+### Phase 2.13: Explicit compatibility fixes
+
+Status: Completed
+
+- Add a separate `depagent fix compatibility` workflow with `--dry-run` and
+  `--apply` modes.
+- Add the MCP `fix_compatibility` tool with preview and explicit confirmation.
+- Apply only safe missing-peer fixes through the detected package manager.
+- Require explicit confirmation before running package-manager commands.
+- Use snapshots and rollback for applied fixes; leave ambiguous conflicts for
+  manual review.
+- Keep ordinary `check` and `update` free of compatibility-fix mutations.
 
 ## Technical decisions
 
