@@ -5,6 +5,31 @@ import { describe, expect, it } from "vitest";
 import { DepAgent } from "../src/engine.js";
 
 describe("dependagent engine", () => {
+	it("reports a current-major update before a multi-major update", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-major-check-"),
+		);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"dependencies":{"typescript":"^5.9.3"}}\n',
+		);
+		const registry = {
+			getLatest: async () => "7.0.2",
+			getVersions: async () => ["5.9.3", "5.9.4", "6.9.0", "7.0.2"],
+		};
+
+		const result = await new DepAgent(registry).check({
+			projectPath: root,
+		});
+
+		expect(
+			result.manifests[0]?.minor.map((item) => item.latestVersion),
+		).toEqual(["5.9.4"]);
+		expect(
+			result.manifests[0]?.major.map((item) => item.latestVersion),
+		).toEqual(["7.0.2"]);
+	});
+
 	it("updates minor dependencies while skipping pinned dependencies", async () => {
 		const root = await fs.mkdtemp(
 			path.join(os.tmpdir(), "dependagent-engine-"),
