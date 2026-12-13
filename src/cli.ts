@@ -12,6 +12,7 @@ import type {
 	CompatibilityPolicy,
 	MajorStrategy,
 	MigrationInfoMode,
+	OperationProgress,
 	OperationResult,
 	UpdateRecord,
 	UpdateRule,
@@ -20,6 +21,8 @@ import type {
 import { PACKAGE_VERSION } from "./version.js";
 
 export { exitCodeForResult };
+
+const VERSION_OUTPUT = `DepAgent ${PACKAGE_VERSION}, https://github.com/Dmitry178/DepAgent, (c) 2026, Dmitry Odegov`;
 
 function parseDepth(value: string | undefined): number | undefined {
 	if (value === undefined) return undefined;
@@ -137,6 +140,24 @@ function updateLine(item: UpdateRecord, suffix = ""): string {
 	return `  - ${item.packageName}: ${item.currentVersion} -> ${item.latestVersion}${suffix}`;
 }
 
+function bold(
+	text: string,
+	stream: NodeJS.WriteStream = process.stdout,
+): string {
+	return stream.isTTY && !process.env.NO_COLOR
+		? `\x1b[1m${text}\x1b[22m`
+		: text;
+}
+
+function underline(
+	text: string,
+	stream: NodeJS.WriteStream = process.stdout,
+): string {
+	return stream.isTTY && !process.env.NO_COLOR
+		? `\x1b[4m${text}\x1b[24m`
+		: text;
+}
+
 function printMigrationHints(item: UpdateRecord): void {
 	const hints = item.migrationHints;
 	if (!hints) return;
@@ -163,6 +184,15 @@ async function requireProjectIndex(projectPath: string): Promise<string[]> {
 	return indexManifestPaths(index);
 }
 
+async function manifestPathsForOperation(
+	projectPath: string,
+	noIndex: boolean,
+): Promise<string[] | undefined> {
+	await requireProjectIndex(projectPath);
+	if (noIndex) return undefined;
+	return indexManifestPaths((await indexProject(projectPath)).index);
+}
+
 function print(
 	command: "check" | "update",
 	result: OperationResult,
@@ -175,6 +205,7 @@ function print(
 		);
 		return;
 	}
+	const styled = !json;
 	if (!result.manifests.length) {
 		console.log(
 			result.discoveredManifests > 0
@@ -182,7 +213,9 @@ function print(
 				: "No supported manifests found.",
 		);
 	} else {
-		console.log("Dependency manifests:");
+		console.log(
+			styled ? bold("Dependency manifests:") : "Dependency manifests:",
+		);
 	}
 	for (const manifest of result.manifests) {
 		console.log(`- ${manifest.path}`);
@@ -216,22 +249,38 @@ function print(
 	}
 	if (result.warnings.length) {
 		console.error(
-			`\nCompleted with ${result.warnings.length} warning(s) or error(s).`,
+			`\n${
+				styled
+					? bold(
+							`Completed with ${result.warnings.length} warning(s) or error(s).`,
+							process.stderr,
+						)
+					: `Completed with ${result.warnings.length} warning(s) or error(s).`
+			}`,
 		);
 	}
 	if (result.compatibility?.length) {
-		console.error("\nCompatibility:");
+		console.error(
+			`\n${styled ? bold("Compatibility:", process.stderr) : "Compatibility:"}`,
+		);
 		for (const issue of result.compatibility)
 			console.error(`- ${issue.message}`);
 	}
 	if (result.recommendations?.length) {
-		console.error("\nRecommendations:");
+		console.error(
+			`\n${styled ? bold("Recommendations:", process.stderr) : "Recommendations:"}`,
+		);
 		for (const recommendation of result.recommendations) {
-			console.error(`- ${recommendation.kind}: ${recommendation.reason}`);
-			for (const [manager, command] of Object.entries(
+			const recommendationText = `- ${recommendation.kind}: ${recommendation.reason}`;
+			console.error(recommendationText);
+			for (const [manager, packageCommand] of Object.entries(
 				recommendation.commands ?? {},
 			))
-				console.error(`  ${manager}: ${command}`);
+				console.error(
+					styled
+						? `  ${bold(`${manager}:`, process.stderr)} ${underline(packageCommand, process.stderr)}`
+						: `  ${manager}: ${packageCommand}`,
+				);
 		}
 	}
 	if (result.verification) {
@@ -247,12 +296,49 @@ function print(
 		if (verification.stdout) console.log(`stdout:\n${verification.stdout}`);
 		if (verification.stderr) console.error(`stderr:\n${verification.stderr}`);
 	}
-	if (result.logPath)
-		console.error(`\nDiagnostics were recorded. Details: ${result.logPath}`);
+	if (result.logPath) {
+		const label = "Diagnostics were recorded. Details:";
+		console.error(
+			`\n${styled ? bold(label, process.stderr) : label} ${
+				styled ? underline(result.logPath, process.stderr) : result.logPath
+			}`,
+		);
+	}
+}
+
+function printCheckProgress(progress: OperationProgress): void {
+	const percent =
+		progress.totalFiles === 0
+			? 100
+			: Math.floor((progress.processedFiles / progress.totalFiles) * 100);
+	const width = 30;
+	const filled = Math.round((percent / 100) * width);
+	const bar = `${"=".repeat(filled)}${" ".repeat(width - filled)}`;
+	process.stdout.write(`\rProgress: [${bar}] ${percent}%`);
+	if (progress.processedFiles >= progress.totalFiles)
+		process.stdout.write("\n");
+}
+
+function printDetailedHelp(program: Command): void {
+	console.log(program.helpInformation().trimEnd());
+	for (const command of program.commands) {
+		if (command.name() === "help") continue;
+		console.log(`\n${command.helpInformation().trimEnd()}`);
+		for (const child of command.commands) {
+			console.log(`\n${child.helpInformation().trimEnd()}`);
+		}
+	}
 }
 
 export async function runCli(argv: string[]): Promise<void> {
-	const program = new Command().name("depagent").version(PACKAGE_VERSION);
+	if (argv.length === 3 && argv[2] === "-V") {
+		console.log(VERSION_OUTPUT);
+		return;
+	}
+	const program = new Command()
+		.name("depagent")
+		.version(VERSION_OUTPUT, "-v, --version")
+		.addHelpCommand(false);
 	program
 		.command("init")
 		.description("initialize the project configuration and dependency index")
@@ -277,19 +363,6 @@ export async function runCli(argv: string[]): Promise<void> {
 			);
 		});
 	program
-		.command("index")
-		.description("scan the project and update the dependency index")
-		.option("--path <dir>", "project directory")
-		.action(async (options: { path?: string }) => {
-			const result = await indexProject(options.path ?? process.cwd());
-			console.log(
-				`Indexed ${result.index.manifests.length} dependency manifests.`,
-			);
-			if (result.added.length) console.log(`Added: ${result.added.join(", ")}`);
-			if (result.removed.length)
-				console.log(`Removed: ${result.removed.join(", ")}`);
-		});
-	program
 		.command("check")
 		.description("check dependencies for available updates")
 		.argument("[path]")
@@ -298,6 +371,7 @@ export async function runCli(argv: string[]): Promise<void> {
 		.option("--all", "include manifests without available updates")
 		.option("--depth <number>", "maximum discovery depth")
 		.option("--no-cache", "ignore and refresh the discovery cache")
+		.option("--no-index", "skip refreshing the dependency index")
 		.option(
 			"--cooldown <days>",
 			"exclude releases published within this many days",
@@ -326,15 +400,23 @@ export async function runCli(argv: string[]): Promise<void> {
 					depth: string;
 					ignore: string[];
 					cache?: boolean;
+					index?: boolean;
 					compatibilityPolicy?: string;
 					migrationInfo?: string;
 					cooldown?: string;
 				},
 			) => {
 				const resolvedProjectPath = projectPath ?? process.cwd();
+				const json = Boolean(options.json) || isJsonFormat(options.format);
+				if (!json) console.log("Scanning project files...");
+				const manifestPaths = await manifestPathsForOperation(
+					resolvedProjectPath,
+					options.index === false,
+				);
+				const packageFiles = new Set<string>();
 				const result = await new DepAgent().check({
 					projectPath: resolvedProjectPath,
-					manifestPaths: await requireProjectIndex(resolvedProjectPath),
+					manifestPaths,
 					maxDepth: parseDepth(options.depth),
 					ignorePatterns: options.ignore,
 					noCache: options.cache === false,
@@ -344,14 +426,23 @@ export async function runCli(argv: string[]): Promise<void> {
 					),
 					migrationInfo: parseMigrationInfo(options.migrationInfo),
 					cooldownDays: parseCooldown(options.cooldown),
+					onProgress: json
+						? undefined
+						: (progress) => {
+								if (progress.manifestPath)
+									packageFiles.add(progress.manifestPath);
+								printCheckProgress(progress);
+							},
 				});
+				if (!json) {
+					console.log(
+						`\n${bold(`Found ${packageFiles.size} package file${packageFiles.size === 1 ? "" : "s"}:`)}`,
+					);
+					for (const file of [...packageFiles].sort()) console.log(`- ${file}`);
+					console.log("");
+				}
 				const exitCode = exitCodeForResult("check", result);
-				print(
-					"check",
-					result,
-					Boolean(options.json) || isJsonFormat(options.format),
-					exitCode,
-				);
+				print("check", result, json, exitCode);
 				process.exitCode = exitCode;
 			},
 		);
@@ -394,6 +485,7 @@ export async function runCli(argv: string[]): Promise<void> {
 		)
 		.option("--rollback", "restore the snapshot when verification fails")
 		.option("--no-cache", "ignore and refresh the discovery cache")
+		.option("--no-index", "skip refreshing the dependency index")
 		.option(
 			"--include-docker",
 			"apply Docker image updates; otherwise report them without changing files",
@@ -430,6 +522,7 @@ export async function runCli(argv: string[]): Promise<void> {
 					testCmd?: string;
 					rollback?: boolean;
 					cache?: boolean;
+					index?: boolean;
 					compatibilityPolicy?: string;
 					migrationInfo?: string;
 					cooldown?: string;
@@ -438,11 +531,14 @@ export async function runCli(argv: string[]): Promise<void> {
 			) => {
 				const manifestPaths = options.manifest ? [options.manifest] : undefined;
 				const resolvedProjectPath = options.path ?? process.cwd();
+				const indexedManifestPaths = await manifestPathsForOperation(
+					resolvedProjectPath,
+					options.index === false,
+				);
 				const result = await new DepAgent().update({
 					projectPath: resolvedProjectPath,
 					packages,
-					manifestPaths:
-						manifestPaths ?? (await requireProjectIndex(resolvedProjectPath)),
+					manifestPaths: manifestPaths ?? indexedManifestPaths,
 					maxDepth: parseDepth(options.depth),
 					ignorePatterns: options.ignore,
 					allowMajor: Boolean(options.major),
@@ -481,6 +577,7 @@ export async function runCli(argv: string[]): Promise<void> {
 	const fix = program
 		.command("fix")
 		.description("apply explicit project fixes");
+	fix.addHelpCommand(false);
 	fix
 		.command("compatibility")
 		.description("preview or apply compatibility conflict fixes")
@@ -530,6 +627,10 @@ export async function runCli(argv: string[]): Promise<void> {
 					console.log(`Manual review: ${skipped}`);
 			},
 		);
+	program
+		.command("help", { hidden: true })
+		.description("show detailed help for all commands and options")
+		.action(() => printDetailedHelp(program));
 	if (argv.length <= 2) {
 		console.log(`DepAgent ${PACKAGE_VERSION}`);
 		program.outputHelp();
