@@ -30,6 +30,33 @@ describe("dependagent engine", () => {
 		).toEqual(["7.0.2"]);
 	});
 
+	it("reports check progress for discovered package files", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-progress-check-"),
+		);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"dependencies":{"alpha":"^1.0.0"}}\n',
+		);
+		const progress: Array<{
+			totalFiles: number;
+			processedFiles: number;
+			manifestPath?: string;
+		}> = [];
+
+		await new DepAgent({
+			getLatest: async () => "1.1.0",
+		}).check({
+			projectPath: root,
+			onProgress: (item) => progress.push(item),
+		});
+
+		expect(progress).toEqual([
+			{ totalFiles: 1, processedFiles: 0 },
+			{ totalFiles: 1, processedFiles: 1, manifestPath: "package.json" },
+		]);
+	});
+
 	it("updates minor dependencies while skipping pinned dependencies", async () => {
 		const root = await fs.mkdtemp(
 			path.join(os.tmpdir(), "dependagent-engine-"),
