@@ -28,6 +28,7 @@ Options:
 - `--depth <number>`: maximum discovery depth; default `5`
 - `--ignore <glob>`: add an ignored path pattern; repeatable
 - `--no-cache`: ignore the manifest discovery cache and refresh it
+- `--no-index`: skip refreshing the project dependency index
 
 `check --all` includes indexed manifests without available updates.
 
@@ -48,6 +49,7 @@ Options:
 - `--manifest <file>`: limit the operation to a manifest
 - `--dry-run`: show planned changes without writing
 - `--no-sync`: skip lockfile synchronization
+- `--no-index`: skip refreshing the project dependency index
 - `--test-cmd <command>`: explicitly run a verification command after each major update
 - `--rollback`: explicitly restore the pre-update snapshot when verification fails
 - `--depth <number>`: maximum discovery depth; default `5`
