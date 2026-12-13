@@ -1,5 +1,11 @@
 # DepAgent
 
+[![CI](https://img.shields.io/github/actions/workflow/status/Dmitry178/DepAgent/ci.yml?label=CI)](https://github.com/Dmitry178/DepAgent/actions/workflows/ci.yml)
+[![Node.js](https://img.shields.io/badge/Node.js-22.12%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![MCP](https://img.shields.io/badge/MCP-compatible-8A2BE2?logo=anthropic&logoColor=white)](https://modelcontextprotocol.io)
+[![license](https://img.shields.io/github/license/Dmitry178/DepAgent?label=license)](./LICENSE.md)
+
 DepAgent is a local CLI and MCP server for checking and updating
 dependencies in polyglot repositories. It runs on the user's machine: there
 is no hosted service, web interface, or database.
@@ -107,12 +113,8 @@ when they are missing:
 depagent init --force
 ```
 
-Refresh the saved dependency manifest index after adding or removing project
-files:
-
-```bash
-depagent index
-```
+`init` performs the initial dependency manifest search. `check` and `update`
+refresh the saved index automatically before running.
 
 Project settings are stored in `.depagent/config.toml`. The generated
 `.depagent/.gitignore` ignores the entire directory by default.
@@ -132,16 +134,24 @@ Useful options:
 --depth <number>       Maximum discovery depth (default: 5)
 --ignore <glob>        Ignore a path; can be repeated
 --no-cache             Refresh manifest discovery
+--no-index             Skip refreshing the dependency index
 --cooldown <days>      Exclude versions published within this many days
 ```
 
-`check` reads manifest paths from `.depagent/index.json`. Use `check --all` to
-include indexed manifests without available updates.
+`check` refreshes `.depagent/index.json` before reading manifest paths. Use
+`--no-index` to skip this refresh and discover manifests directly. Use
+`check --all` to include indexed manifests without available updates.
 The exit code is `3` when updates are available, `2` when no supported
 manifests are found, and `0` when the check completes without updates.
 The check plan is also saved to `.depagent/check.json` for up to 10 minutes.
 `update` reuses it when the operation options and manifest contents still
 match; otherwise it runs a fresh check automatically.
+
+In human-readable terminal output, `check` shows the discovery progress,
+followed by the number and paths of the package files it found. Text-mode
+`check` and `update` emphasize report headings, actionable package-manager or
+DepAgent commands, and diagnostic log paths. These terminal styles are
+disabled for JSON and non-interactive output.
 
 ### CI-friendly output
 
@@ -251,6 +261,7 @@ Useful options:
 --depth <number>               Maximum discovery depth
 --ignore <glob>                Ignore a path; can be repeated
 --no-cache                     Refresh manifest discovery
+--no-index                     Skip refreshing the dependency index
 --strategy <strategy>          current-major, next, latest, or target-major
 --target-major <number>        Target major line
 --compatibility-policy <mode>  warn or reject peer conflicts
@@ -386,9 +397,9 @@ safety-sensitive options such as `--major`, `--dry-run`, `--test-cmd`,
 `--rollback`, `--no-sync`, and `--no-cache` remain command-line or MCP
 parameters.
 
-The project manifest index is stored in `.depagent/index.json`. Run
-`depagent index` or use MCP's `index_dependencies` tool after adding or
-removing dependency files. MCP also supports `refreshIndex: true`.
+The project manifest index is stored in `.depagent/index.json` and is refreshed
+automatically by `check` and `update`. Pass `--no-index` to either command to
+skip the refresh. MCP also supports `refreshIndex: true`.
 Dependency check plans are stored locally in `.depagent/check.json` and are
 never committed because the generated `.depagent/.gitignore` ignores the
 directory. `--no-cache` forces `update` to run a fresh check.
