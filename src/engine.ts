@@ -45,6 +45,7 @@ import type {
 	ManifestReport,
 	MigrationHints,
 	MigrationInfoMode,
+	OperationProgress,
 	OperationResult,
 	UpdateRecord,
 	UpdateRule,
@@ -92,6 +93,7 @@ export interface OperationOptions {
 	writeLog?: boolean;
 	cooldownDays?: number;
 	includeDocker?: boolean;
+	onProgress?: (progress: OperationProgress) => void;
 }
 
 export interface RegistryLookup {
@@ -504,12 +506,26 @@ export class DepAgent {
 		};
 		const discovery = await discoverCachedManifests(discoveryOptions);
 		const files = discovery.manifestPaths;
+		if (!mutate)
+			options.onProgress?.({
+				totalFiles: files.length,
+				processedFiles: 0,
+			});
 		const manifests: ManifestReport[] = [];
 		const changes: string[] = [];
 		const warnings: string[] = [...discovery.warnings];
 		const compatibility: CompatibilityIssue[] = [];
 		const syncedScopes = new Set<string>();
-		for (const filePath of files) {
+		for (const [index, filePath] of files.entries()) {
+			if (!mutate)
+				options.onProgress?.({
+					totalFiles: files.length,
+					processedFiles: index + 1,
+					manifestPath: path
+						.relative(projectPath, filePath)
+						.split(path.sep)
+						.join("/"),
+				});
 			if (!selected(filePath, projectPath, options)) continue;
 			const adapter = adapters.find((item) => item.canHandle(filePath));
 			if (!adapter) continue;
