@@ -78,6 +78,12 @@ export interface OperationResult {
 	logPath?: string;
 }
 
+export interface OperationProgress {
+	totalFiles: number;
+	processedFiles: number;
+	manifestPath?: string;
+}
+
 export interface CooldownExclusion {
 	manifestPath: string;
 	packageName: string;
