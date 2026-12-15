@@ -28,6 +28,7 @@ Options:
 - `--depth <number>`: maximum discovery depth; default `5`
 - `--ignore <glob>`: add an ignored path pattern; repeatable
 - `--no-cache`: ignore the manifest discovery cache and refresh it
+- `--force`: force a fresh dependency check before updating
 - `--no-index`: skip refreshing the project dependency index
 
 `check --all` includes indexed manifests without available updates.
@@ -57,6 +58,12 @@ Options:
 - `--no-cache`: ignore the manifest discovery cache and refresh it
 
 Package arguments restrict the update to named packages. The path option restricts discovery to a service directory and the manifest option restricts the operation to one manifest. Without `--major`, major updates are reported but not changed.
+
+`update` reuses a fresh `.depagent/check.json` when its options and manifest
+contents still match and reports that scanning was skipped. If the cache is
+missing or stale, it runs the same scan, progress display, and package-file
+report as `check` before applying changes. `--force` always selects the fresh
+check path.
 
 `current-major` updates to the latest available version in the installed major
 line. `target-major` selects the latest version in the explicitly requested
