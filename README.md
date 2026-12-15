@@ -113,8 +113,10 @@ when they are missing:
 depagent init --force
 ```
 
-`init` performs the initial dependency manifest search. `check` and `update`
-refresh the saved index automatically before running.
+`init` performs the initial dependency manifest search. `check` refreshes the
+saved index before running. `update` uses the saved index and the local
+`check.json` plan; use `--force` or `--no-cache` when a fresh scan and index
+refresh are required.
 
 Project settings are stored in `.depagent/config.toml`. The generated
 `.depagent/.gitignore` ignores the entire directory by default.
@@ -262,6 +264,7 @@ Useful options:
 --ignore <glob>                Ignore a path; can be repeated
 --no-cache                     Refresh manifest discovery
 --no-index                     Skip refreshing the dependency index
+--force                        Force a fresh dependency check before updating
 --strategy <strategy>          current-major, next, latest, or target-major
 --target-major <number>        Target major line
 --compatibility-policy <mode>  warn or reject peer conflicts
@@ -271,6 +274,13 @@ Useful options:
 --cooldown <days>              Exclude versions published within this many days
 --include-docker               Apply Docker image updates; otherwise report them only
 ```
+
+`update` reuses a fresh `.depagent/check.json` when the check options and
+manifest contents still match. In that case it reports that scanning was
+skipped. If the cache is missing or stale, `update` runs the same scan,
+progress bar, and package-file reporting as `check` before applying changes.
+Use `update --force` to force this fresh check even when the cached check is
+still valid.
 
 ### Compatibility recommendations and fixes
 
@@ -397,9 +407,10 @@ safety-sensitive options such as `--major`, `--dry-run`, `--test-cmd`,
 `--rollback`, `--no-sync`, and `--no-cache` remain command-line or MCP
 parameters.
 
-The project manifest index is stored in `.depagent/index.json` and is refreshed
-automatically by `check` and `update`. Pass `--no-index` to either command to
-skip the refresh. MCP also supports `refreshIndex: true`.
+The project manifest index is stored in `.depagent/index.json`. `check`
+refreshes it automatically; `update` reuses the saved index unless
+`--force` or `--no-cache` requests a fresh scan. Pass `--no-index` to either
+command to skip the refresh. MCP also supports `refreshIndex: true`.
 Dependency check plans are stored locally in `.depagent/check.json` and are
 never committed because the generated `.depagent/.gitignore` ignores the
 directory. `--no-cache` forces `update` to run a fresh check.
