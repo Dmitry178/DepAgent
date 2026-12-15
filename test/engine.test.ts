@@ -52,9 +52,41 @@ describe("dependagent engine", () => {
 		});
 
 		expect(progress).toEqual([
-			{ totalFiles: 1, processedFiles: 0 },
-			{ totalFiles: 1, processedFiles: 1, manifestPath: "package.json" },
+			{ stage: "scan", totalFiles: 1, processedFiles: 0 },
+			{
+				stage: "scan",
+				totalFiles: 1,
+				processedFiles: 1,
+				manifestPath: "package.json",
+			},
 		]);
+	});
+
+	it("reuses a fresh check cache and reports update progress", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-update-cache-"),
+		);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"dependencies":{"alpha":"^1.0.0"}}\n',
+		);
+		const registry = {
+			getLatest: async () => "1.1.0",
+		};
+		const agent = new DepAgent(registry);
+		await agent.check({ projectPath: root });
+		const progress: string[] = [];
+
+		await agent.update({
+			projectPath: root,
+			dryRun: true,
+			onProgress: (item) =>
+				progress.push(
+					`${item.stage}:${item.processedFiles}/${item.totalFiles}`,
+				),
+		});
+
+		expect(progress).toEqual(["cache:1/1", "update:0/1", "update:1/1"]);
 	});
 
 	it("updates minor dependencies while skipping pinned dependencies", async () => {
