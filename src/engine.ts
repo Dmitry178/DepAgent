@@ -4,7 +4,6 @@ import path from "node:path";
 import { adapters } from "./adapters.js";
 import {
 	checkCacheInputs,
-	checkCacheRelativePath,
 	readFreshCheckCache,
 	writeCheckCache,
 } from "./check-cache.js";
@@ -60,11 +59,11 @@ function checkOptionsForCache(
 		maxDepth: options.maxDepth,
 		ignorePatterns: options.ignorePatterns ?? [],
 		manifestPaths: options.manifestPaths,
-		packages: options.packages,
+		packages: options.packages?.length ? options.packages : undefined,
 		majorStrategy: options.majorStrategy,
 		strategy: options.strategy,
 		targetMajor: options.targetMajor,
-		rules: options.rules,
+		rules: options.rules?.length ? options.rules : undefined,
 		compatibilityPolicy: options.compatibilityPolicy,
 		migrationInfo: options.migrationInfo,
 		cooldownDays: options.cooldownDays,
@@ -94,6 +93,7 @@ export interface OperationOptions {
 	cooldownDays?: number;
 	includeDocker?: boolean;
 	onProgress?: (progress: OperationProgress) => void;
+	force?: boolean;
 }
 
 export interface RegistryLookup {
@@ -228,53 +228,27 @@ export class DepAgent {
 				return await this.updateWithVerification(options);
 			const projectPath = path.resolve(options.projectPath ?? process.cwd());
 			const cacheOptions = checkOptionsForCache(options);
-			const cache = options.noCache
-				? { result: null, status: "missing" as const }
-				: await readFreshCheckCache(
-						projectPath,
-						await checkCacheInputs(projectPath, cacheOptions),
-					);
-			if (cache.result) {
-				const repositoryConfig = await readRepositoryConfig(projectPath);
-				const discovery = await discoverCachedManifests({
-					projectPath,
-					maxDepth: options.maxDepth,
-					ignorePatterns: options.ignorePatterns ?? [],
-					excludedDirectories: repositoryConfig.excludedDirectories,
-					manifestPaths: options.manifestPaths,
-				});
-				const cachedPaths = cache.result.manifests
-					.map((manifest) => manifest.path)
-					.sort();
-				const currentPaths = discovery.manifests
-					.map((manifest) => manifest.relativePath)
-					.sort();
-				if (
-					cachedPaths.length !== currentPaths.length ||
-					cachedPaths.some((item, index) => item !== currentPaths[index])
-				) {
-					cache.result = null;
-					cache.status = "files-changed";
-				}
-			}
+			const cache =
+				options.noCache || options.force
+					? { result: null, status: "missing" as const }
+					: await readFreshCheckCache(
+							projectPath,
+							await checkCacheInputs(projectPath, cacheOptions),
+						);
 			let checked = cache.result;
-			let cacheMessage: string;
-			if (checked) {
-				cacheMessage = "";
-			} else {
+			if (!checked)
 				checked = await this.check({
 					...options,
 					writeLog: false,
 				});
-				cacheMessage =
-					cache.status === "expired"
-						? `Cached dependency check expired; ran a fresh check and saved ${checkCacheRelativePath()}.`
-						: cache.status === "files-changed" ||
-								cache.status === "options-changed"
-							? `Cached dependency check was no longer applicable; ran a fresh check and saved ${checkCacheRelativePath()}.`
-							: "";
+			else {
+				options.onProgress?.({
+					stage: "cache",
+					totalFiles: checked.discoveredManifests,
+					processedFiles: checked.discoveredManifests,
+				});
 			}
-			return await this.applyCheckedResult(checked, options, cacheMessage);
+			return await this.applyCheckedResult(checked, options);
 		} catch (error) {
 			if (options.writeLog !== false) {
 				const logPath = await writeThrownLog(
@@ -292,7 +266,6 @@ export class DepAgent {
 	private async applyCheckedResult(
 		checked: OperationResult,
 		options: OperationOptions,
-		cacheMessage: string,
 	): Promise<OperationResult> {
 		const projectPath = path.resolve(options.projectPath ?? process.cwd());
 		if (
@@ -324,11 +297,20 @@ export class DepAgent {
 		const skippedDockerUpdates: UpdateRecord[] = [
 			...(checked.skippedDockerUpdates ?? []),
 		];
-		const warnings = cacheMessage
-			? [...checked.warnings, cacheMessage]
-			: [...checked.warnings];
+		const warnings = [...checked.warnings];
 		const syncedScopes = new Set<string>();
-		for (const report of checked.manifests) {
+		options.onProgress?.({
+			stage: "update",
+			totalFiles: checked.manifests.length,
+			processedFiles: 0,
+		});
+		for (const [index, report] of checked.manifests.entries()) {
+			options.onProgress?.({
+				stage: "update",
+				totalFiles: checked.manifests.length,
+				processedFiles: index + 1,
+				manifestPath: report.path,
+			});
 			const filePath = path.join(projectPath, report.path);
 			const hasDockerUpdates =
 				report.ecosystem === "docker" &&
@@ -508,6 +490,7 @@ export class DepAgent {
 		const files = discovery.manifestPaths;
 		if (!mutate)
 			options.onProgress?.({
+				stage: "scan",
 				totalFiles: files.length,
 				processedFiles: 0,
 			});
@@ -519,6 +502,7 @@ export class DepAgent {
 		for (const [index, filePath] of files.entries()) {
 			if (!mutate)
 				options.onProgress?.({
+					stage: "scan",
 					totalFiles: files.length,
 					processedFiles: index + 1,
 					manifestPath: path
