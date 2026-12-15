@@ -209,7 +209,9 @@ function print(
 	if (!result.manifests.length) {
 		console.log(
 			result.discoveredManifests > 0
-				? "No dependency updates found."
+				? styled
+					? bold("No dependency updates found.")
+					: "No dependency updates found."
 				: "No supported manifests found.",
 		);
 	} else {
@@ -317,6 +319,14 @@ function printCheckProgress(progress: OperationProgress): void {
 	process.stdout.write(`\rProgress: [${bar}] ${percent}%`);
 	if (progress.processedFiles >= progress.totalFiles)
 		process.stdout.write("\n");
+}
+
+function printPackageFiles(packageFiles: Set<string>): void {
+	console.log(
+		`\n${bold(`Found ${packageFiles.size} package file${packageFiles.size === 1 ? "" : "s"}:`)}`,
+	);
+	for (const file of [...packageFiles].sort()) console.log(`- ${file}`);
+	console.log("");
 }
 
 function printDetailedHelp(program: Command): void {
@@ -435,11 +445,7 @@ export async function runCli(argv: string[]): Promise<void> {
 							},
 				});
 				if (!json) {
-					console.log(
-						`\n${bold(`Found ${packageFiles.size} package file${packageFiles.size === 1 ? "" : "s"}:`)}`,
-					);
-					for (const file of [...packageFiles].sort()) console.log(`- ${file}`);
-					console.log("");
+					printPackageFiles(packageFiles);
 				}
 				const exitCode = exitCodeForResult("check", result);
 				print("check", result, json, exitCode);
@@ -485,6 +491,7 @@ export async function runCli(argv: string[]): Promise<void> {
 		)
 		.option("--rollback", "restore the snapshot when verification fails")
 		.option("--no-cache", "ignore and refresh the discovery cache")
+		.option("--force", "force a fresh dependency check before updating")
 		.option("--no-index", "skip refreshing the dependency index")
 		.option(
 			"--include-docker",
@@ -522,6 +529,7 @@ export async function runCli(argv: string[]): Promise<void> {
 					testCmd?: string;
 					rollback?: boolean;
 					cache?: boolean;
+					force?: boolean;
 					index?: boolean;
 					compatibilityPolicy?: string;
 					migrationInfo?: string;
@@ -531,10 +539,16 @@ export async function runCli(argv: string[]): Promise<void> {
 			) => {
 				const manifestPaths = options.manifest ? [options.manifest] : undefined;
 				const resolvedProjectPath = options.path ?? process.cwd();
-				const indexedManifestPaths = await manifestPathsForOperation(
-					resolvedProjectPath,
-					options.index === false,
-				);
+				const json = Boolean(options.json) || isJsonFormat(options.format);
+				const indexedManifestPaths =
+					options.force || options.cache === false
+						? await manifestPathsForOperation(
+								resolvedProjectPath,
+								options.index === false,
+							)
+						: options.index === false
+							? undefined
+							: await requireProjectIndex(resolvedProjectPath);
 				const result = await new DepAgent().update({
 					projectPath: resolvedProjectPath,
 					packages,
@@ -557,14 +571,46 @@ export async function runCli(argv: string[]): Promise<void> {
 					migrationInfo: parseMigrationInfo(options.migrationInfo),
 					cooldownDays: parseCooldown(options.cooldown),
 					includeDocker: Boolean(options.includeDocker),
+					force: Boolean(options.force),
+					onProgress: json
+						? undefined
+						: (() => {
+								const packageFiles = new Set<string>();
+								let scanCompleted = false;
+								let packageFilesPrinted = false;
+								let updateStarted = false;
+								return (progress: OperationProgress) => {
+									if (progress.stage === "cache") {
+										console.log(
+											"Using fresh .depagent/check.json; skipped scanning.",
+										);
+										return;
+									}
+									if (progress.stage === "scan") {
+										if (!scanCompleted && progress.processedFiles === 0)
+											console.log("Scanning project files...");
+										if (progress.manifestPath)
+											packageFiles.add(progress.manifestPath);
+										printCheckProgress(progress);
+										if (progress.processedFiles >= progress.totalFiles)
+											scanCompleted = true;
+										return;
+									}
+									if (!packageFilesPrinted && scanCompleted) {
+										printPackageFiles(packageFiles);
+										packageFilesPrinted = true;
+									}
+									if (!updateStarted) {
+										if (progress.totalFiles > 0)
+											console.log("Updating dependencies...");
+										updateStarted = true;
+									}
+									if (progress.totalFiles > 0) printCheckProgress(progress);
+								};
+							})(),
 				});
 				const exitCode = exitCodeForResult("update", result);
-				print(
-					"update",
-					result,
-					Boolean(options.json) || isJsonFormat(options.format),
-					exitCode,
-				);
+				print("update", result, json, exitCode);
 				process.exitCode = exitCode;
 			},
 		);
