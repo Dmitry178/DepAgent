@@ -79,6 +79,7 @@ export interface OperationResult {
 }
 
 export interface OperationProgress {
+	stage: "scan" | "cache" | "update";
 	totalFiles: number;
 	processedFiles: number;
 	manifestPath?: string;
