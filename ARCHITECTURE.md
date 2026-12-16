@@ -175,18 +175,21 @@ with `child_process.spawn`:
 
 | Situation               | Command                           |
 | ----------------------- | --------------------------------- |
-| npm project             | `npm install --package-lock-only` |
-| pnpm project/workspace  | `pnpm install --lockfile-only`    |
+| npm project             | `npm install`                     |
+| pnpm project/workspace  | `pnpm install`                    |
 | Yarn project            | `yarn install`                    |
-| Poetry `pyproject.toml` | `poetry lock`                     |
-| Other Python project    | `uv lock`                         |
+| Poetry `pyproject.toml` | `poetry install`                  |
+| Other Python project    | `uv sync`                         |
 | Go module               | `go mod tidy`                     |
-| Cargo project/workspace | `cargo update`                    |
+| Cargo project/workspace | `cargo fetch`                     |
 
 JavaScript and Cargo workspaces are detected by their workspace declarations.
-The engine runs synchronization at most once per resolved scope. A missing
-executable or non-zero command exit is reported as a warning; it does not
-undo a manifest change.
+After all manifest changes, the engine runs these commands sequentially once
+per resolved scope. The major verification mode runs them before each test.
+`--no-install` (or MCP `syncLockfile: false`) skips commands and lockfile
+changes. A missing executable, timeout, or non-zero exit is a warning; it does
+not undo a manifest change. Installation can execute package scripts. Docker
+images are not pulled or rebuilt.
 
 ## Update safety rules
 
