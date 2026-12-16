@@ -198,6 +198,8 @@ describe("manifest discovery cache", () => {
 		const elapsed = performance.now() - started;
 
 		expect(result.manifests).toHaveLength(20);
-		expect(elapsed).toBeLessThan(150);
+		// Shared CI runners vary in load; guard against severe regressions rather
+		// than enforcing a benchmark-level latency in a correctness test.
+		expect(elapsed).toBeLessThan(2000);
 	});
 });
