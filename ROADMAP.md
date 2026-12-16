@@ -216,3 +216,18 @@
       commands
 - [x] Emphasize `check` and `update` headings, actionable commands, and
       diagnostic log paths while keeping JSON and non-interactive output unchanged
+
+## v0.2.15: Dependency installation
+
+- [x] Run native package managers after updating manifests, once per changed
+      workspace and sequentially across scopes
+- [x] Install npm, pnpm, Yarn, Poetry, and uv dependencies; fetch Cargo
+      dependencies and synchronize Go module metadata
+- [x] Add `--no-install` and retain `--no-sync` as an alias for manifest-only
+      updates; expose the same behavior through MCP `syncLockfile: false`
+- [x] Show a separate installation progress stage and reuse fresh check plans
+- [x] Synchronize shared workspaces after all their manifest changes
+- [x] Preserve per-update installation for major updates verified with
+      `--test-cmd` and document rollback limitations
+- [x] Report package-manager failures and timeouts as warnings
+- [x] Add workspace installation and manifest-only update tests
