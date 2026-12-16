@@ -215,6 +215,7 @@ function print(
 				: "No supported manifests found.",
 		);
 	} else {
+		console.log("");
 		console.log(
 			styled ? bold("Dependency manifests:") : "Dependency manifests:",
 		);
@@ -424,6 +425,7 @@ export async function runCli(argv: string[]): Promise<void> {
 					options.index === false,
 				);
 				const packageFiles = new Set<string>();
+				let packageFilesPrinted = false;
 				const result = await new DepAgent().check({
 					projectPath: resolvedProjectPath,
 					manifestPaths,
@@ -441,10 +443,25 @@ export async function runCli(argv: string[]): Promise<void> {
 						: (progress) => {
 								if (progress.manifestPath)
 									packageFiles.add(progress.manifestPath);
+								if (
+									progress.stage === "scan" &&
+									progress.processedFiles >= progress.totalFiles &&
+									!packageFilesPrinted
+								) {
+									printCheckProgress(progress);
+									packageFilesPrinted = true;
+									printPackageFiles(packageFiles);
+									return;
+								}
+								if (
+									progress.stage === "packages" &&
+									progress.processedFiles === 0
+								)
+									console.log("Checking dependencies...");
 								printCheckProgress(progress);
 							},
 				});
-				if (!json) {
+				if (!json && !packageFilesPrinted) {
 					printPackageFiles(packageFiles);
 				}
 				const exitCode = exitCodeForResult("check", result);
@@ -592,8 +609,28 @@ export async function runCli(argv: string[]): Promise<void> {
 										if (progress.manifestPath)
 											packageFiles.add(progress.manifestPath);
 										printCheckProgress(progress);
-										if (progress.processedFiles >= progress.totalFiles)
+										if (
+											progress.processedFiles >= progress.totalFiles &&
+											!scanCompleted
+										) {
 											scanCompleted = true;
+											printPackageFiles(packageFiles);
+											packageFilesPrinted = true;
+										}
+										return;
+									}
+									if (progress.stage === "packages") {
+										if (progress.processedFiles === 0)
+											console.log("Checking dependencies...");
+										printCheckProgress(progress);
+										return;
+									}
+									if (progress.stage === "lockfile") {
+										console.log(
+											progress.message
+												? `Synchronizing lockfile: ${progress.message}`
+												: "Synchronizing lockfile...",
+										);
 										return;
 									}
 									if (!packageFilesPrinted && scanCompleted) {
