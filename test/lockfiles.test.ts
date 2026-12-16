@@ -25,7 +25,7 @@ describe("lockfile scopes", () => {
 			key: root,
 			cwd: root,
 			command: "pnpm",
-			args: ["install", "--lockfile-only"],
+			args: ["install"],
 		});
 	});
 
@@ -43,7 +43,7 @@ describe("lockfile scopes", () => {
 		const scope = await resolveLockfileScope(manifest);
 
 		expect(scope.command).toBe("npm");
-		expect(scope.args).toEqual(["install", "--package-lock-only"]);
+		expect(scope.args).toEqual(["install"]);
 		expect(scope.cwd).toBe(root);
 	});
 
@@ -60,7 +60,7 @@ describe("lockfile scopes", () => {
 		const scope = await resolveLockfileScope(manifest);
 
 		expect(scope.command).toBe("cargo");
-		expect(scope.args).toEqual(["update"]);
+		expect(scope.args).toEqual(["fetch"]);
 		expect(scope.cwd).toBe(root);
 	});
 
@@ -79,8 +79,16 @@ describe("lockfile scopes", () => {
 		await fs.writeFile(goManifest, "module example.com/worker\n");
 
 		expect((await resolveLockfileScope(poetryManifest)).command).toBe("poetry");
+		expect((await resolveLockfileScope(poetryManifest)).args).toEqual([
+			"install",
+		]);
 		expect((await resolveLockfileScope(uvManifest)).command).toBe("uv");
+		expect((await resolveLockfileScope(uvManifest)).args).toEqual(["sync"]);
 		expect((await resolveLockfileScope(goManifest)).command).toBe("go");
+		expect((await resolveLockfileScope(goManifest)).args).toEqual([
+			"mod",
+			"tidy",
+		]);
 	});
 
 	it("returns a warning when the lockfile command is unavailable", async () => {
