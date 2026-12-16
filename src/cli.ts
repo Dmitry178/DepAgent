@@ -501,7 +501,11 @@ export async function runCli(argv: string[]): Promise<void> {
 			[],
 		)
 		.option("--dry-run")
-		.option("--no-sync")
+		.option("--no-sync", "skip package installation (alias for --no-install)")
+		.option(
+			"--no-install",
+			"update manifests only; leave lockfiles and installed packages unchanged",
+		)
 		.option(
 			"--test-cmd <command>",
 			"verification command after each major update",
@@ -542,7 +546,8 @@ export async function runCli(argv: string[]): Promise<void> {
 					depth?: string;
 					ignore: string[];
 					dryRun?: boolean;
-					syncLockfile?: boolean;
+					sync?: boolean;
+					install?: boolean;
 					testCmd?: string;
 					rollback?: boolean;
 					cache?: boolean;
@@ -578,7 +583,7 @@ export async function runCli(argv: string[]): Promise<void> {
 					targetMajor: parseTargetMajor(options.targetMajor),
 					rules: options.rule.map(parseRule),
 					dryRun: Boolean(options.dryRun),
-					syncLockfile: options.syncLockfile,
+					syncLockfile: options.sync !== false && options.install !== false,
 					testCommand: options.testCmd,
 					rollback: options.rollback,
 					noCache: options.cache === false,
@@ -596,6 +601,7 @@ export async function runCli(argv: string[]): Promise<void> {
 								let scanCompleted = false;
 								let packageFilesPrinted = false;
 								let updateStarted = false;
+								let installStarted = false;
 								return (progress: OperationProgress) => {
 									if (progress.stage === "cache") {
 										console.log(
@@ -625,12 +631,14 @@ export async function runCli(argv: string[]): Promise<void> {
 										printCheckProgress(progress);
 										return;
 									}
-									if (progress.stage === "lockfile") {
-										console.log(
-											progress.message
-												? `Synchronizing lockfile: ${progress.message}`
-												: "Synchronizing lockfile...",
-										);
+									if (progress.stage === "install") {
+										if (!installStarted) {
+											console.log("Installing dependencies...");
+											installStarted = true;
+										}
+										if (progress.message)
+											console.log(`Running: ${progress.message}`);
+										printCheckProgress(progress);
 										return;
 									}
 									if (!packageFilesPrinted && scanCompleted) {
