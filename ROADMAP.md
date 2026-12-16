@@ -204,3 +204,15 @@
 - [x] Apply only safe missing-peer fixes through the detected package manager
 - [x] Use snapshots and rollback for applied fixes
 - [x] Keep ordinary `check` and `update` free of compatibility-fix mutations
+
+## v0.2.14: CLI progress and output readability
+
+- [x] Add live text-mode progress reporting to CLI `check`
+- [x] Show the discovered package-file count and paths after the progress bar
+- [x] Add a separate dependency lookup progress stage after discovery
+- [x] Reuse fresh `check.json` results in `update` without rescanning
+- [x] Add `update --force` and verbose cache/update progress output
+- [x] Report lockfile synchronization separately before native package-manager
+      commands
+- [x] Emphasize `check` and `update` headings, actionable commands, and
+      diagnostic log paths while keeping JSON and non-interactive output unchanged
