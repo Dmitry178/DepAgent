@@ -43,7 +43,7 @@ async function javascriptRunner(
 			key: directory,
 			cwd: directory,
 			command: "pnpm",
-			args: ["install", "--lockfile-only"],
+			args: ["install"],
 		};
 	}
 	if (await exists(path.join(directory, "yarn.lock"))) {
@@ -58,7 +58,7 @@ async function javascriptRunner(
 		key: directory,
 		cwd: directory,
 		command: "npm",
-		args: ["install", "--package-lock-only"],
+		args: ["install"],
 	};
 }
 
@@ -92,7 +92,7 @@ async function resolveCargoScope(manifestPath: string): Promise<LockfileScope> {
 				key: current,
 				cwd: current,
 				command: "cargo",
-				args: ["update"],
+				args: ["fetch"],
 			};
 		}
 		if (current === root) break;
@@ -102,7 +102,7 @@ async function resolveCargoScope(manifestPath: string): Promise<LockfileScope> {
 		key: path.dirname(manifestPath),
 		cwd: path.dirname(manifestPath),
 		command: "cargo",
-		args: ["update"],
+		args: ["fetch"],
 	};
 }
 
@@ -121,7 +121,7 @@ export async function resolveLockfileScope(
 				key: manifestPath,
 				cwd: path.dirname(manifestPath),
 				command: poetry ? "poetry" : "uv",
-				args: ["lock"],
+				args: poetry ? ["install"] : ["sync"],
 			};
 		}
 		case "go.mod":
@@ -145,17 +145,20 @@ export async function runLockfile(
 		const child = spawn(scope.command, scope.args, {
 			cwd: scope.cwd,
 			stdio: "ignore",
+			timeout: 600_000,
 		});
-		child.on("error", () => {
+		let reported = false;
+		child.on("error", (error: NodeJS.ErrnoException) => {
 			warnings.push(
-				`Warning: '${scope.command}' not found in PATH, lockfile was not updated for ${path.relative(projectPath, scope.cwd)}`,
+				`Warning: '${scope.command}' ${error.code === "ENOENT" ? "not found in PATH" : `could not start: ${error.message}`}; dependency installation failed for ${path.relative(projectPath, scope.cwd) || "."}`,
 			);
+			reported = true;
 			resolve();
 		});
-		child.on("close", (code) => {
-			if (code !== 0) {
+		child.on("close", (code, signal) => {
+			if (code !== 0 && !reported) {
 				warnings.push(
-					`Warning: '${scope.command}' failed, lockfile was not updated for ${path.relative(projectPath, scope.cwd)}`,
+					`Warning: '${scope.command}' failed (${signal ? `signal ${signal}` : `exit code ${code}`}); dependency installation failed for ${path.relative(projectPath, scope.cwd) || "."}`,
 				);
 			}
 			resolve();
