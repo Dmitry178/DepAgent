@@ -304,13 +304,15 @@ export class DepAgent {
 			totalFiles: checked.manifests.length,
 			processedFiles: 0,
 		});
-		for (const [index, report] of checked.manifests.entries()) {
+		const reportProgress = (index: number, report: ManifestReport): void => {
 			options.onProgress?.({
 				stage: "update",
 				totalFiles: checked.manifests.length,
 				processedFiles: index + 1,
 				manifestPath: report.path,
 			});
+		};
+		for (const [index, report] of checked.manifests.entries()) {
 			const filePath = path.join(projectPath, report.path);
 			const hasDockerUpdates =
 				report.ecosystem === "docker" &&
@@ -320,10 +322,14 @@ export class DepAgent {
 				warnings.push(
 					`${report.path}: Docker updates were found but skipped; pass --include-docker or includeDocker: true to apply them.`,
 				);
+				reportProgress(index, report);
 				continue;
 			}
 			const adapter = adapters.find((item) => item.canHandle(filePath));
-			if (!adapter) continue;
+			if (!adapter) {
+				reportProgress(index, report);
+				continue;
+			}
 			const source = await fs.readFile(filePath, "utf8");
 			let updatedSource = source;
 			const updates = [
@@ -350,11 +356,19 @@ export class DepAgent {
 						const scope = await this.resolveSyncScope(filePath);
 						if (!syncedScopes.has(scope.key)) {
 							syncedScopes.add(scope.key);
+							options.onProgress?.({
+								stage: "lockfile",
+								totalFiles: checked.manifests.length,
+								processedFiles: index,
+								manifestPath: report.path,
+								message: `${scope.command} ${scope.args.join(" ")}`,
+							});
 							await this.syncLockfile(scope, projectPath, warnings);
 						}
 					}
 				}
 			}
+			reportProgress(index, report);
 		}
 		return {
 			...checked,
@@ -499,6 +513,16 @@ export class DepAgent {
 		const warnings: string[] = [...discovery.warnings];
 		const compatibility: CompatibilityIssue[] = [];
 		const syncedScopes = new Set<string>();
+		const parsedFiles = new Map<
+			string,
+			{
+				adapter: (typeof adapters)[number];
+				source: string;
+				dependencies: DependencyRecord[];
+				filtered: DependencyRecord[];
+			}
+		>();
+		let packageCount = 0;
 		for (const [index, filePath] of files.entries()) {
 			if (!mutate)
 				options.onProgress?.({
@@ -529,6 +553,20 @@ export class DepAgent {
 						options.packages?.includes(item.packageName),
 					)
 				: activeDependencies;
+			parsedFiles.set(filePath, { adapter, source, dependencies, filtered });
+			packageCount += filtered.length;
+		}
+		let processedPackages = 0;
+		if (!mutate)
+			options.onProgress?.({
+				stage: "packages",
+				totalFiles: packageCount,
+				processedFiles: 0,
+			});
+		for (const filePath of files) {
+			const parsed = parsedFiles.get(filePath);
+			if (!parsed) continue;
+			const { adapter, source, dependencies, filtered } = parsed;
 			const manifestRule = (dependency: DependencyRecord) =>
 				ruleFor(filePath, projectPath, dependency.packageName, rules);
 			const latest = await Promise.all(
@@ -704,6 +742,14 @@ export class DepAgent {
 							`Could not check ${dependency.ecosystem} package "${dependency.packageName}": ${String(error)}`,
 						);
 						return null;
+					} finally {
+						processedPackages += 1;
+						if (!mutate)
+							options.onProgress?.({
+								stage: "packages",
+								totalFiles: packageCount,
+								processedFiles: processedPackages,
+							});
 					}
 				}),
 			);
