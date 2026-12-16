@@ -1,6 +1,6 @@
 {
 	"name": "depagent",
-	"version": "0.2.13",
+	"version": "0.2.14",
 	"description": "A local dependency update CLI and MCP server for polyglot repositories.",
 	"type": "module",
 	"bin": {
@@ -28,11 +28,11 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.10",
-		"@types/node": "^26.6.11",
+		"@biomejs/biome": "^2.6.11",
+		"@types/node": "^26.6.12",
 		"@types/semver": "^7.8.0",
 		"typescript": "^7.0.2",
-		"vite": "^8.4.2",
+		"vite": "^8.4.4",
 		"vitest": "^5.1.2"
 	}
 }
