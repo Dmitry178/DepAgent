@@ -65,6 +65,9 @@ missing or stale, it runs the same scan, progress display, and package-file
 report as `check` before applying changes. `--force` always selects the fresh
 check path.
 
+During mutation, human-readable output reports lockfile synchronization
+separately because native package-manager commands may take additional time.
+
 `current-major` updates to the latest available version in the installed major
 line. `target-major` selects the latest version in the explicitly requested
 major line. These options make it possible to update separate manifests in
@@ -108,6 +111,11 @@ Dependency manifests:
 - apps/desktop/Cargo.toml
   - no updates found
 ```
+
+Text-mode `check` first shows manifest discovery progress and the discovered
+package files, then shows a separate progress bar while dependency lookups are
+performed. A fresh `update` reports cache reuse; a fresh check for `update`
+shows the same discovery and dependency progress before applying changes.
 
 JSON output contains equivalent structured groups, the number of discovered manifests, and warnings. Registry warnings include the ecosystem, package, request URL, HTTP status when available, and the underlying network or response error.
 
