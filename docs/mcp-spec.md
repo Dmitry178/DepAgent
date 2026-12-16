@@ -62,6 +62,12 @@ When `refreshCache` is `true`, the existing discovery cache is ignored and repla
 
 Purpose: update non-pinned dependencies within their current major version. Use this tool when the user asks to update dependencies without crossing major versions, instead of running package-manager-specific commands directly.
 
+Package managers install dependencies by default after manifest changes and may
+execute lifecycle scripts. Set `syncLockfile: false` to skip installation and
+leave lockfiles unchanged. Installation failures are reported as warnings.
+Major verification without installation tests the existing environment;
+rollback does not restore installed environments.
+
 Input:
 
 ```json
