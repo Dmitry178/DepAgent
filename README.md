@@ -149,8 +149,9 @@ The check plan is also saved to `.depagent/check.json` for up to 10 minutes.
 `update` reuses it when the operation options and manifest contents still
 match; otherwise it runs a fresh check automatically.
 
-In human-readable terminal output, `check` shows the discovery progress,
-followed by the number and paths of the package files it found. Text-mode
+In human-readable terminal output, `check` shows discovery progress, then the
+number and paths of the package files it found, followed by a separate
+dependency-check progress bar while registry lookups are running. Text-mode
 `check` and `update` emphasize report headings, actionable package-manager or
 DepAgent commands, and diagnostic log paths. These terminal styles are
 disabled for JSON and non-interactive output.
@@ -280,7 +281,8 @@ manifest contents still match. In that case it reports that scanning was
 skipped. If the cache is missing or stale, `update` runs the same scan,
 progress bar, and package-file reporting as `check` before applying changes.
 Use `update --force` to force this fresh check even when the cached check is
-still valid.
+still valid. During mutation, update reports lockfile synchronization
+separately because native package-manager commands can take additional time.
 
 ### Compatibility recommendations and fixes
 
