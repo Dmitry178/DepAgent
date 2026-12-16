@@ -262,9 +262,10 @@ global `depagent` command.
 
 Set the same stable version in `package.json` and `package-lock.json`, update
 the changelog, and commit on `main`. Then run `make release` to create an
-annotated version tag and atomically push `main` and the tag to the `github`
-remote. Override the remote with `make release REMOTE=other`. An existing tag
-is reused only if it points to the current commit.
+annotated version tag and push `main`, followed by the tag in a separate push,
+to the `github` remote. Override the remote with `make release REMOTE=other`.
+An existing tag is reused only if it points to the current commit. If the tag
+push fails, `main` may already have been pushed; retry the command.
 
 The tag starts `.github/workflows/publish.yml`, which runs checks, builds the
 npm tarball, and independently creates a GitHub Release and publishes to npm.
@@ -272,6 +273,13 @@ Configure npm trusted publishing for this repository and `publish.yml`, and
 allow GitHub Actions to create releases. If publishing fails, inspect and rerun
 the failed job; a GitHub Release may already exist, and published npm versions
 cannot be republished.
+
+If a tag push did not start the workflow, after this workflow is on `main`
+dispatch it manually from GitHub Actions with the existing tag as the `tag`
+input, or run `gh workflow run publish.yml --ref main -f tag=v1.2.3`.
+The workflow builds the tagged source without moving the tag. Manual recovery
+disables npm provenance because the workflow itself runs from `main`, not from
+the tagged commit; normal tag-triggered releases retain provenance.
 
 ## Documentation
 
