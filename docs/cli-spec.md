@@ -49,7 +49,8 @@ Options:
 - `--path <dir>`: limit manifests to a directory
 - `--manifest <file>`: limit the operation to a manifest
 - `--dry-run`: show planned changes without writing
-- `--no-sync`: skip lockfile synchronization
+- `--no-install`: update manifests only; skip package managers and leave lockfiles untouched
+- `--no-sync`: compatibility alias for `--no-install`
 - `--no-index`: skip refreshing the project dependency index
 - `--test-cmd <command>`: explicitly run a verification command after each major update
 - `--rollback`: explicitly restore the pre-update snapshot when verification fails
@@ -64,6 +65,13 @@ contents still match and reports that scanning was skipped. If the cache is
 missing or stale, it runs the same scan, progress display, and package-file
 report as `check` before applying changes. `--force` always selects the fresh
 check path.
+
+After all manifest changes, package managers run sequentially once per changed
+workspace, with a separate installation progress bar. They may execute package
+scripts; failures are warnings. `--dry-run` never installs. A major update with
+`--test-cmd` normally installs before each verification. With `--no-install` or
+`--no-sync`, tests run against the existing environment and may not test the
+updated dependencies; rollback restores snapshots, not installed environments.
 
 During mutation, human-readable output reports lockfile synchronization
 separately because native package-manager commands may take additional time.
