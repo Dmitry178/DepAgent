@@ -34,35 +34,37 @@ default but require explicit opt-in to apply.
 ## Quick start
 
 You need Node.js 22.12.0 or newer and network access to the relevant
-registries. From your project directory:
+registries. Install DepAgent globally:
+
+```bash
+npm install --global depagent
+```
+
+Then run these commands from your project directory:
+
+```bash
+depagent init    # Create project-local configuration and index manifests
+depagent check   # Find available updates without changing dependencies
+depagent update  # Apply eligible non-pinned updates within the current major version
+```
+
+By default, an update also runs the relevant native package managers to
+synchronize dependencies and lockfiles. These commands can execute lifecycle
+scripts. Use `depagent update --no-install` to change manifests only.
+Package managers are not needed for checks.
+
+Alternatively, run the same commands without a global installation using `npx`:
 
 ```bash
 npx depagent init
 npx depagent check
-npx depagent update --dry-run
+npx depagent update --dry-run  # Preview changes without applying them
 npx depagent update
 ```
 
-`init` creates project-local configuration and an index of manifests. `check`
-reports available updates without changing manifests or lockfiles. The dry run
-previews changes; `update` applies eligible non-pinned updates within the
-current major version.
-
-By default, an update also runs the relevant native package managers to
-synchronize dependencies and lockfiles. These commands can execute lifecycle
-scripts. Use `npx depagent update --no-install` to change manifests only.
-Package managers are not needed for checks.
-
-Alternatively, install the executable globally:
-
-```bash
-npm install --global depagent
-depagent --version
-```
-
-The npm global executable directory must be on your `PATH`. The remaining
-examples use `depagent`; prefix them with `npx` if you did not install it
-globally.
+The npm global executable directory must be on your `PATH` when using a
+global installation. The remaining examples use `depagent`; prefix them with
+`npx` if you did not install it globally.
 
 ## CLI
 
