@@ -10,6 +10,28 @@ DepAgent is a local CLI and MCP server for checking and updating
 dependencies in polyglot repositories. It runs on the user's machine: there
 is no hosted service, web interface, or database.
 
+## Installation
+
+Run DepAgent directly from npm without a global installation:
+
+```bash
+npx depagent --version
+```
+
+`npx` downloads the published package when needed and runs the command; it
+does not install a permanent global `depagent` command. To install that command
+globally instead, run:
+
+```bash
+npm install --global depagent
+depagent --version
+```
+
+After a global installation, use `depagent init`, `depagent check`, and
+`depagent update` directly, without `npx`. The npm global executable directory
+must be on your `PATH`. If it is not, either add it to `PATH` or use the
+`npx depagent ...` commands below without a global installation.
+
 Supported manifests:
 
 | Manifest         | Ecosystem | Registry        |
@@ -25,34 +47,45 @@ Supported manifests:
 
 - Node.js 22.12.0 or newer
 - Network access to the relevant registry for checks and updates
-- The native package manager is optional for checks, but required when
-  lockfile synchronization is enabled during an update
+- The native package manager is optional for checks, but required to install
+  dependencies after an update
 
-For JavaScript projects, DepAgent supports npm, Yarn, and pnpm lockfiles.
-When `pnpm-lock.yaml` or `pnpm-workspace.yaml` is present, lockfile
-synchronization uses `pnpm install --lockfile-only`.
+After changing manifests, DepAgent runs the relevant package managers once per
+workspace. Installations can run package lifecycle scripts and take time.
+Use `--no-install` to change manifests only, leaving lockfiles and installed
+dependencies untouched. `--no-sync` remains an alias. Failed installations are
+reported as warnings and do not revert manifest changes. For Go, `go mod tidy`
+updates module metadata and downloads needed modules; for Rust, `cargo fetch`
+updates resolution and downloads sources without building the project. Docker
+images are not pulled or rebuilt.
 
 ## Quick start
 
-Run DepAgent from a published package:
+In your project directory, initialize DepAgent once, then check or update
+dependencies:
 
 ```bash
+npx depagent init
 npx depagent check
 npx depagent update
 ```
 
+If DepAgent is installed globally and available on `PATH`, omit `npx` from
+these examples.
+
 The commands use the current directory by default. A path can be supplied:
 
 ```bash
-depagent check ./my-project
-depagent check ./my-project --format json
-depagent update --path services/api
+npx depagent init --path ./my-project
+npx depagent check ./my-project
+npx depagent check ./my-project --format json
+npx depagent update --path services/api
 ```
 
 `check` only reads files. `update` changes non-pinned dependencies within
-their current major version and synchronizes the lockfile when possible.
+their current major version and runs the relevant package managers when possible.
 
-The CLI command is `depagent`:
+After a global installation, the CLI command is `depagent`:
 
 ```bash
 depagent check
@@ -260,7 +293,8 @@ Useful options:
 --path <dir>                   Limit discovery to a directory
 --manifest <file>              Limit the operation to one manifest
 --dry-run                      Show changes without writing
---no-sync                      Skip lockfile synchronization
+--no-install                   Change manifests only; skip installation and lockfiles
+--no-sync                      Alias for --no-install
 --depth <number>               Maximum discovery depth
 --ignore <glob>                Ignore a path; can be repeated
 --no-cache                     Refresh manifest discovery
@@ -504,6 +538,30 @@ npm run lint
 npm test
 npm run build
 ```
+
+### Releasing
+
+Set the same new stable version in `package.json` and `package-lock.json`
+(for example, with `npm version 0.2.15 --no-git-tag-version`), update the
+changelog, and commit all changes on `main`. Then run:
+
+```sh
+make release
+```
+
+This creates an annotated `v<version>` tag and atomically pushes `main` and the
+tag to the `github` remote. Override it with `make release REMOTE=other` if
+needed. A failed push can be retried; an existing tag is reused only when it
+points to the current commit. Ordinary pushes to `main` do not create releases.
+
+The tag starts `.github/workflows/publish.yml`, which checks the version, runs
+the quality checks, builds an npm tarball, and independently creates a GitHub
+Release and publishes the tarball to npm. Configure npm trusted publishing for
+the `depagent` package with this GitHub repository and `publish.yml` as the
+workflow filename. The repository must permit GitHub Actions to create releases.
+If npm publishing fails, the GitHub Release can still exist; inspect and rerun
+the failed job after correcting the npm configuration. npm versions cannot be
+republished once published.
 
 The compiled executable is written to `dist/index.js`. To use the current
 checkout as a global command:
