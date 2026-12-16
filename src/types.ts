@@ -79,10 +79,11 @@ export interface OperationResult {
 }
 
 export interface OperationProgress {
-	stage: "scan" | "cache" | "update";
+	stage: "scan" | "cache" | "packages" | "update" | "lockfile";
 	totalFiles: number;
 	processedFiles: number;
 	manifestPath?: string;
+	message?: string;
 }
 
 export interface CooldownExclusion {
