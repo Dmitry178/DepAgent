@@ -1,7 +1,11 @@
 {
 	"name": "depagent",
-	"version": "0.2.14",
+	"version": "0.2.15",
 	"description": "A local dependency update CLI and MCP server for polyglot repositories.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Dmitry178/DepAgent.git"
+	},
 	"type": "module",
 	"bin": {
 		"depagent": "dist/index.js"
@@ -10,7 +14,7 @@
 		"dist"
 	],
 	"engines": {
- 		"node": ">=22.12.0"
+		"node": ">=22.12.0"
 	},
 	"scripts": {
 		"build": "npm run clean && tsc && node -e \"require('node:fs').chmodSync('dist/index.js', 0o755)\"",
