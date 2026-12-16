@@ -297,6 +297,28 @@ Status: Completed
   diagnostic log paths in interactive terminals while preserving clean JSON and
   non-interactive output.
 
+### Phase 2.15: Dependency installation
+
+Status: Completed
+
+- Apply manifest changes before running package managers, then process changed
+  scopes sequentially once each.
+- Use `npm install`, `pnpm install`, `yarn install`, `poetry install`,
+  `uv sync`, `go mod tidy`, and `cargo fetch` for their respective projects.
+- Leave Docker images unpulled and unbuilt.
+- Add `--no-install` and the compatibility alias `--no-sync`; both skip
+  package-manager commands and leave lockfiles untouched. MCP uses
+  `syncLockfile: false` for the same behavior.
+- Reuse compatible fresh check plans and show installation progress separately
+  from scanning, dependency checks, and manifest updates.
+- Run installation before each major-update verification when `--test-cmd` is
+  used. If installation is skipped, verification uses the existing environment;
+  snapshot rollback does not restore installed dependencies.
+- Report missing executables, non-zero exits, and timeouts as warnings without
+  reverting manifest changes.
+- Add tests for workspace command ordering, manifest-only updates, and native
+  command selection.
+
 ## Technical decisions
 
 The implementation should prefer source-preserving parsers or targeted
