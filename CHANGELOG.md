@@ -231,3 +231,41 @@ All notable changes to DepAgent are documented in this file.
 - Ignored Go version/toolchain directives as dependencies, skipped locally
   replaced modules, and treated unavailable private Go modules as non-fatal.
 - Retried transient Go proxy failures for public `@latest` lookups.
+
+## v0.2.12 Compatibility recommendations
+
+- Added structured recommendations for peer dependency conflicts, including
+  required ranges, proposed versions, and reasons.
+- Added package-manager commands for safe missing-peer recommendations.
+- Marked ambiguous conflicts for manual review.
+- Included recommendations in CLI and structured MCP/CI results.
+- Added a recommendation preview without changing manifests or lockfiles.
+
+## v0.2.13 Explicit compatibility fixes
+
+- Added `depagent fix compatibility` with preview and `--apply` modes.
+- Added the MCP `fix_compatibility` tool with explicit confirmation.
+- Applied only safe missing-peer fixes through the detected package manager.
+- Added snapshots and rollback for applied compatibility fixes.
+- Kept ordinary `check` and `update` free of compatibility-fix mutations.
+
+## v0.2.14 CLI progress and output readability
+
+- Added separate scan and dependency lookup progress stages to `check`.
+- Displayed discovered package-file counts and paths.
+- Reused fresh check plans during `update` and added `update --force`.
+- Added cache, update, and lockfile synchronization progress output.
+- Improved interactive headings, actionable commands, and diagnostic log paths
+  while preserving machine-readable output.
+
+## v0.2.15 Package installation
+
+- Install dependencies after manifest updates, sequentially once per workspace.
+- Add `--no-install` to leave lockfiles and installed dependencies untouched.
+- Display installation progress and retain `--no-sync` as an alias.
+- Synchronize shared workspaces only after their manifests have all been updated.
+- Use `uv sync`, `poetry install`, and `cargo fetch` for package synchronization.
+- Report missing package managers, non-zero exits, and timeouts as warnings.
+- Keep Docker images unpulled and unbuilt.
+- Run installation before each major-update verification unless it is skipped;
+  snapshot rollback does not restore installed dependencies.
