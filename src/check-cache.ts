@@ -22,11 +22,7 @@ interface CheckCache {
 }
 
 export type CheckCacheStatus =
-	| "missing"
-	| "invalid"
-	| "expired"
-	| "options-changed"
-	| "files-changed";
+	"missing" | "invalid" | "expired" | "options-changed" | "files-changed";
 
 export interface CheckCacheRead {
 	result: OperationResult | null;
