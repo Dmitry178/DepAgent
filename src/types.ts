@@ -3,10 +3,7 @@ export type ConstraintKind = "pinned" | "range";
 export type UpdateKind = "minor" | "major";
 export type MajorStrategy = "next" | "latest";
 export type UpdateStrategy =
-	| "current-major"
-	| "next"
-	| "latest"
-	| "target-major";
+	"current-major" | "next" | "latest" | "target-major";
 export type MajorUpdatePath = "direct" | "stepped";
 export type CompatibilityPolicy = "warn" | "reject";
 export type MigrationInfoMode = "none" | "links" | "content";
@@ -79,7 +76,7 @@ export interface OperationResult {
 }
 
 export interface OperationProgress {
-	stage: "scan" | "cache" | "packages" | "update" | "lockfile";
+	stage: "scan" | "cache" | "packages" | "update" | "lockfile" | "install";
 	totalFiles: number;
 	processedFiles: number;
 	manifestPath?: string;
