@@ -298,7 +298,7 @@ export class DepAgent {
 			...(checked.skippedDockerUpdates ?? []),
 		];
 		const warnings = [...checked.warnings];
-		const syncedScopes = new Set<string>();
+		const pendingScopes = new Map<string, LockfileScope>();
 		options.onProgress?.({
 			stage: "update",
 			totalFiles: checked.manifests.length,
@@ -354,22 +354,13 @@ export class DepAgent {
 				if (options.syncLockfile !== false) {
 					if (report.ecosystem !== "docker") {
 						const scope = await this.resolveSyncScope(filePath);
-						if (!syncedScopes.has(scope.key)) {
-							syncedScopes.add(scope.key);
-							options.onProgress?.({
-								stage: "lockfile",
-								totalFiles: checked.manifests.length,
-								processedFiles: index,
-								manifestPath: report.path,
-								message: `${scope.command} ${scope.args.join(" ")}`,
-							});
-							await this.syncLockfile(scope, projectPath, warnings);
-						}
+						pendingScopes.set(scope.key, scope);
 					}
 				}
 			}
 			reportProgress(index, report);
 		}
+		await this.installScopes(pendingScopes, projectPath, warnings, options);
 		return {
 			...checked,
 			changes,
@@ -512,7 +503,7 @@ export class DepAgent {
 		const changes: string[] = [];
 		const warnings: string[] = [...discovery.warnings];
 		const compatibility: CompatibilityIssue[] = [];
-		const syncedScopes = new Set<string>();
+		const pendingScopes = new Map<string, LockfileScope>();
 		const parsedFiles = new Map<
 			string,
 			{
@@ -902,12 +893,9 @@ export class DepAgent {
 			}
 			if (mutate && !options.dryRun && updatedSource !== source) {
 				await fs.writeFile(filePath, updatedSource);
-				if (options.syncLockfile !== false) {
+				if (options.syncLockfile !== false && adapter.ecosystem !== "docker") {
 					const scope = await this.resolveSyncScope(filePath);
-					if (!syncedScopes.has(scope.key)) {
-						syncedScopes.add(scope.key);
-						await this.syncLockfile(scope, projectPath, warnings);
-					}
+					pendingScopes.set(scope.key, scope);
 				}
 			}
 			if (
@@ -918,6 +906,7 @@ export class DepAgent {
 			)
 				manifests.push(report);
 		}
+		await this.installScopes(pendingScopes, projectPath, warnings, options);
 		const result: OperationResult = {
 			projectPath,
 			discoveredManifests: discovery.manifests.length,
@@ -941,12 +930,35 @@ export class DepAgent {
 		return resolveLockfileScope(manifestPath);
 	}
 
-	private async syncLockfile(
-		scope: LockfileScope,
+	private async installScopes(
+		scopes: Map<string, LockfileScope>,
 		projectPath: string,
 		warnings: string[],
+		options: OperationOptions,
 	): Promise<void> {
-		await runLockfile(scope, projectPath, warnings);
+		const ordered = [...scopes.values()].sort((a, b) =>
+			a.key.localeCompare(b.key),
+		);
+		if (!ordered.length) return;
+		options.onProgress?.({
+			stage: "install",
+			totalFiles: ordered.length,
+			processedFiles: 0,
+		});
+		for (const [index, scope] of ordered.entries()) {
+			options.onProgress?.({
+				stage: "install",
+				totalFiles: ordered.length,
+				processedFiles: index,
+				message: `${scope.command} ${scope.args.join(" ")}`,
+			});
+			await runLockfile(scope, projectPath, warnings);
+			options.onProgress?.({
+				stage: "install",
+				totalFiles: ordered.length,
+				processedFiles: index + 1,
+			});
+		}
 	}
 }
 
