@@ -59,6 +59,8 @@ describe("dependagent engine", () => {
 				processedFiles: 1,
 				manifestPath: "package.json",
 			},
+			{ stage: "packages", totalFiles: 1, processedFiles: 0 },
+			{ stage: "packages", totalFiles: 1, processedFiles: 1 },
 		]);
 	});
 
