@@ -68,6 +68,9 @@ global installation. The remaining examples use `depagent`; prefix them with
 
 ## CLI
 
+For the full list of commands and options, see the
+[CLI specification](docs/cli-spec.md).
+
 Run `depagent` without arguments for available commands, or use
 `depagent <command> --help` for options.
 
@@ -218,6 +221,9 @@ index, cache, or diagnostic files under `.depagent/`.
 
 ## MCP
 
+For the full list of MCP tools and parameters, see the
+[MCP specification](docs/mcp-spec.md).
+
 Start the server over stdio with `depagent mcp`, or configure an MCP client
 to run it through npm:
 
@@ -244,8 +250,7 @@ for opt-in verification and restoration. Check and update tools return the
 same versioned structured result model as the CLI.
 
 For a local checkout, build the project and configure the client to run
-`node /absolute/path/to/depagent/dist/index.js mcp`. See the
-[MCP specification](docs/mcp-spec.md) for tool schemas.
+`node /absolute/path/to/depagent/dist/index.js mcp`.
 
 ## Development
 
