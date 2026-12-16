@@ -103,7 +103,7 @@ Status: Completed
 
 ## Phase 2: Smart upgrades and verification
 
-Status: In progress
+Status: Completed
 
 ### Phase 2.1: Smart Major Stepping
 
@@ -280,6 +280,22 @@ Status: Completed
 - Use snapshots and rollback for applied fixes; leave ambiguous conflicts for
   manual review.
 - Keep ordinary `check` and `update` free of compatibility-fix mutations.
+
+### Phase 2.14: CLI progress and output readability
+
+Status: Completed
+
+- Add live text-mode progress reporting to CLI `check`.
+- Show the discovered package-file count and paths after the progress bar.
+- Show a separate package/registry lookup progress stage after discovery.
+- Reuse a fresh `check.json` during `update` without rescanning, and provide
+  `update --force` to require a fresh check.
+- Show update-cache status and verbose update progress in human-readable output.
+- Report lockfile synchronization separately before running native package
+  manager commands.
+- Emphasize text-mode `check` and `update` headings, actionable commands, and
+  diagnostic log paths in interactive terminals while preserving clean JSON and
+  non-interactive output.
 
 ## Technical decisions
 
