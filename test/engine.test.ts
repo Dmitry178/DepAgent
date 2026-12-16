@@ -5,6 +5,74 @@ import { describe, expect, it } from "vitest";
 import { DepAgent } from "../src/engine.js";
 
 describe("dependagent engine", () => {
+	it("installs a workspace once after every changed manifest has been written", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-install-workspace-"),
+		);
+		const bin = path.join(root, "bin");
+		await fs.mkdir(bin);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"workspaces":["packages/*"]}',
+		);
+		for (const name of ["a", "b"]) {
+			const dir = path.join(root, "packages", name);
+			await fs.mkdir(dir, { recursive: true });
+			await fs.writeFile(
+				path.join(dir, "package.json"),
+				`{"dependencies":{"${name}":"^1.0.0"}}`,
+			);
+		}
+		await fs.writeFile(
+			path.join(bin, "npm"),
+			'#!/bin/sh\nprintf "%s\\n" "$*" >> calls\ncat packages/a/package.json packages/b/package.json > installed\n',
+			{ mode: 0o755 },
+		);
+		const oldPath = process.env.PATH;
+		try {
+			process.env.PATH = `${bin}:${oldPath ?? ""}`;
+			const progress: string[] = [];
+			await new DepAgent({ getLatest: async () => "1.1.0" }).update({
+				projectPath: root,
+				onProgress: (item) =>
+					progress.push(
+						`${item.stage}:${item.processedFiles}/${item.totalFiles}`,
+					),
+			});
+			expect(await fs.readFile(path.join(root, "calls"), "utf8")).toBe(
+				"install\n",
+			);
+			const installed = await fs.readFile(path.join(root, "installed"), "utf8");
+			expect(installed.match(/\^1\.1\.0/g)).toHaveLength(2);
+			expect(progress).toContain("install:1/1");
+		} finally {
+			process.env.PATH = oldPath;
+		}
+	});
+
+	it("skips installation and lockfile changes when sync is disabled", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-no-install-"),
+		);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"dependencies":{"alpha":"^1.0.0"}}',
+		);
+		await fs.writeFile(path.join(root, "package-lock.json"), "unchanged");
+		const stages: string[] = [];
+		await new DepAgent({ getLatest: async () => "1.1.0" }).update({
+			projectPath: root,
+			syncLockfile: false,
+			onProgress: (item) => stages.push(item.stage),
+		});
+		expect(
+			await fs.readFile(path.join(root, "package.json"), "utf8"),
+		).toContain("^1.1.0");
+		expect(
+			await fs.readFile(path.join(root, "package-lock.json"), "utf8"),
+		).toBe("unchanged");
+		expect(stages).not.toContain("install");
+	});
 	it("reports a current-major update before a multi-major update", async () => {
 		const root = await fs.mkdtemp(
 			path.join(os.tmpdir(), "dependagent-major-check-"),
