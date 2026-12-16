@@ -24,4 +24,5 @@ release:
 	else \
 		git tag -a "$(TAG)" -m "Release $(TAG)"; \
 	fi; \
-	git push --atomic "$(REMOTE)" main "refs/tags/$(TAG)"
+	git push "$(REMOTE)" main; \
+	git push "$(REMOTE)" "refs/tags/$(TAG)"
