@@ -19,7 +19,12 @@ const input = {
 	ignorePatterns: z.array(z.string()).optional(),
 	manifestPaths: z.array(z.string()).optional(),
 	packages: z.array(z.string()).optional(),
-	syncLockfile: z.boolean().optional(),
+	syncLockfile: z
+		.boolean()
+		.optional()
+		.describe(
+			"Set false to update manifests only, without modifying lockfiles or installing packages.",
+		),
 	refreshCache: z.boolean().optional(),
 	includeAll: z.boolean().optional(),
 	refreshIndex: z.boolean().optional(),
@@ -234,7 +239,7 @@ export function createMcpServer(): McpServer {
 		"update_minor_dependencies",
 		{
 			description:
-				"Update non-pinned dependencies within their current major version. Docker updates are checked and reported but skipped by default; if skippedDockerUpdates is non-empty, ask the user whether Docker image changes should be applied, then call this tool again with includeDocker: true only after explicit confirmation. Use this tool when the user asks to update dependencies without crossing major versions, instead of running package-manager-specific commands directly. Manifest formatting is preserved. Optionally synchronize lockfiles; failures are returned as warnings. Do not fetch migration sources unless the user explicitly asks for them.",
+				"Update non-pinned dependencies within their current major version. Package managers install dependencies by default and may run scripts; set syncLockfile=false to update manifests only. Failures are warnings. Docker updates are checked and reported but skipped by default; if skippedDockerUpdates is non-empty, ask the user whether Docker image changes should be applied, then call this tool again with includeDocker: true only after explicit confirmation. Manifest formatting is preserved. Do not fetch migration sources unless the user explicitly asks for them.",
 			inputSchema: input,
 		},
 		async (args) =>
