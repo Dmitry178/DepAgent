@@ -5,9 +5,18 @@ REMOTE ?= github
 VERSION := $(shell node -p "require('./package.json').version")
 TAG := v$(VERSION)
 
-.PHONY: help release
+.PHONY: help check release
 help:
+	@echo "make check    Run local quality, package, and dependency security checks"
 	@echo "make release  Create a version tag and push main and the tag to $(REMOTE)"
+
+check:
+	npm run typecheck
+	npm run lint
+	npm test
+	npm run build
+	npm pack --dry-run
+	npm audit --audit-level=low --fetch-retries=0 --fetch-timeout=30000
 
 release:
 	@set -euo pipefail; \
