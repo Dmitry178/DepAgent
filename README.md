@@ -265,19 +265,23 @@ For a local checkout, build the project and configure the client to run
 
 ```bash
 npm ci
-npm test
-npm run lint
-npm run typecheck
-npm run build
+make check
 ```
+
+`make check` runs type checking, lint, tests, a build, an npm package dry run,
+and a dependency security audit including low-severity findings. It stops on
+the first failure. The audit requires access to the configured npm registry.
+The build replaces the generated `dist` directory; no package is published.
+CI additionally runs checks against multiple Node.js versions.
 
 The build produces `dist/index.js`. Run `npm link` to use the checkout as a
 global `depagent` command.
 
 ### Releasing
 
-Set the same stable version in `package.json` and `package-lock.json`, update
-the changelog, and commit on `main`. Then run `make release` to create an
+Run `make check` before releasing. Set the same stable version in `package.json`
+and `package-lock.json`, update the changelog, and commit on `main`. Then run
+`make release` to create an
 annotated version tag and push `main`, followed by the tag in a separate push,
 to the `github` remote. Override the remote with `make release REMOTE=other`.
 An existing tag is reused only if it points to the current commit. If the tag
