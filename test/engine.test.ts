@@ -258,6 +258,68 @@ describe("dependagent engine", () => {
 		).toBe(true);
 	});
 
+	it("writes update diagnostics for warnings from a fresh or cached check", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-update-warning-"),
+		);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"dependencies":{"alpha":"^1.0.0"}}\n',
+		);
+		const agent = new DepAgent({
+			getLatest: async () => {
+				throw new Error("registry unavailable");
+			},
+		});
+		for (const options of [{ noCache: true }, {}]) {
+			const result = await agent.update({ projectPath: root, ...options });
+			expect(result.warnings.join("\n")).toContain("registry unavailable");
+			expect(result.logPath).toContain("-update.log");
+			expect(await fs.readFile(result.logPath ?? "", "utf8")).toContain(
+				"registry unavailable",
+			);
+		}
+		const withoutLog = await agent.update({
+			projectPath: root,
+			writeLog: false,
+		});
+		expect(withoutLog.logPath).toBeUndefined();
+	});
+
+	it("provides major strategy commands in the error and diagnostics", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-major-help-"),
+		);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"dependencies":{"alpha":"^1.0.0"}}\n',
+		);
+		const agent = new DepAgent({ getLatest: async () => "3.0.0" });
+		let message = "";
+		try {
+			await agent.update({
+				projectPath: root,
+				allowMajor: true,
+				syncLockfile: false,
+			});
+		} catch (error) {
+			message = String(error);
+		}
+		expect(message).toContain("depagent update --major next");
+		expect(message).toContain("depagent update --major latest");
+		const logs = await fs.readdir(path.join(root, ".depagent", "logs"));
+		expect(logs).toHaveLength(1);
+		const log = await fs.readFile(
+			path.join(root, ".depagent", "logs", logs[0] ?? ""),
+			"utf8",
+		);
+		expect(log).toContain("depagent update --major next <package>");
+		expect(log).toContain("depagent update --major latest <package>");
+		expect(
+			await fs.readFile(path.join(root, "package.json"), "utf8"),
+		).toContain("^1.0.0");
+	});
+
 	it("reports peer compatibility conflicts without blocking by default", async () => {
 		const root = await fs.mkdtemp(
 			path.join(os.tmpdir(), "dependagent-peer-warning-"),
