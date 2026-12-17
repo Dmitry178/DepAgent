@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { exitCodeForResult, runCli } from "../src/cli.js";
 import { DepAgent } from "../src/engine.js";
 import { createMcpServer } from "../src/mcp.js";
@@ -23,6 +23,235 @@ function emptyResult(
 }
 
 describe("interfaces", () => {
+	it("prints detailed help for root help flags", async () => {
+		const output = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			await runCli(["node", "depagent", "help"]);
+			const detailedHelp = output.mock.calls.flat().join("\n");
+			expect(detailedHelp).toContain("Usage: depagent update");
+			const sections = detailedHelp.split("\nUsage: ");
+			expect(sections[0]).not.toContain("--format");
+			expect(sections[0]).not.toContain("--json");
+			for (const command of ["check", "update"]) {
+				const section = sections.find((part) =>
+					part.startsWith(`depagent ${command} `),
+				);
+				expect(section).toContain("--format <format>");
+				expect(section).toContain("--json");
+			}
+			for (const flag of ["-h", "--help"]) {
+				output.mockClear();
+				await runCli(["node", "depagent", flag]);
+				expect(output.mock.calls.flat().join("\n")).toBe(detailedHelp);
+			}
+		} finally {
+			output.mockRestore();
+		}
+	});
+
+	it("does not list command-specific output options in the short help", async () => {
+		const stdout = vi
+			.spyOn(process.stdout, "write")
+			.mockImplementation(() => true);
+		const output = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			await runCli(["node", "depagent"]);
+			const help = stdout.mock.calls.map(([chunk]) => String(chunk)).join("");
+			expect(help).not.toContain("--format");
+			expect(help).not.toContain("--json");
+		} finally {
+			stdout.mockRestore();
+			output.mockRestore();
+		}
+	});
+
+	it("shows update commands only for actionable text check results", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-check-hints-"),
+		);
+		const output = vi.spyOn(console, "log").mockImplementation(() => {});
+		const check = vi.spyOn(DepAgent.prototype, "check").mockResolvedValue(
+			emptyResult({
+				manifests: [
+					{
+						path: "package.json",
+						ecosystem: "npm",
+						minor: [],
+						pinned: [],
+						major: [
+							{
+								manifestPath: "package.json",
+								ecosystem: "npm",
+								packageName: "alpha",
+								currentRange: "^1.0.0",
+								currentVersion: "1.0.0",
+								constraintKind: "range",
+								latestVersion: "3.0.0",
+								kind: "major",
+							},
+						],
+					},
+				],
+			}),
+		);
+		try {
+			await runCli(["node", "depagent", "init", "--path", root]);
+			output.mockClear();
+			await runCli(["node", "depagent", "check", root, "--no-index"]);
+			const text = output.mock.calls.flat().join("\n");
+			expect(text).toContain("depagent update ");
+			expect(text).toContain("depagent update --major next");
+			expect(text).toContain("depagent update --major latest");
+			output.mockClear();
+			await runCli(["node", "depagent", "check", root, "--no-index", "--json"]);
+			expect(output.mock.calls.flat().join("\n")).not.toContain(
+				"depagent update",
+			);
+			output.mockClear();
+			check.mockResolvedValue(emptyResult());
+			await runCli(["node", "depagent", "check", root, "--no-index"]);
+			expect(output.mock.calls.flat().join("\n")).not.toContain(
+				"depagent update",
+			);
+		} finally {
+			check.mockRestore();
+			output.mockRestore();
+		}
+	});
+	it("prints installation commands without an installation progress bar", async () => {
+		const output: string[] = [];
+		const stdout = vi
+			.spyOn(process.stdout, "write")
+			.mockImplementation((chunk) => {
+				output.push(String(chunk));
+				return true;
+			});
+		const log = vi
+			.spyOn(console, "log")
+			.mockImplementation((...args: unknown[]) => {
+				output.push(`${args.join(" ")}\n`);
+			});
+		const update = vi
+			.spyOn(DepAgent.prototype, "update")
+			.mockImplementation(async (options) => {
+				const progress = options?.onProgress;
+				progress?.({ stage: "packages", totalFiles: 1, processedFiles: 1 });
+				progress?.({ stage: "update", totalFiles: 1, processedFiles: 1 });
+				progress?.({ stage: "install", totalFiles: 2, processedFiles: 0 });
+				progress?.({
+					stage: "install",
+					totalFiles: 2,
+					processedFiles: 0,
+					message: "npm install",
+				});
+				progress?.({ stage: "install", totalFiles: 2, processedFiles: 1 });
+				progress?.({
+					stage: "install",
+					totalFiles: 2,
+					processedFiles: 1,
+					message: "pnpm install",
+				});
+				progress?.({ stage: "install", totalFiles: 2, processedFiles: 2 });
+				return emptyResult();
+			});
+		try {
+			await runCli(["node", "depagent", "update", "--no-index"]);
+			const text = output.join("");
+			expect(text).toContain("100%\n\nUpdating dependencies...");
+			expect(text).toContain("100%\n\nInstalling dependencies...");
+			expect(text).toContain(
+				"Installing dependencies...\nRunning: npm install\nRunning: pnpm install\n",
+			);
+			expect(text.split("Installing dependencies...")[1]).not.toContain(
+				"Progress:",
+			);
+		} finally {
+			stdout.mockRestore();
+			log.mockRestore();
+			update.mockRestore();
+		}
+	});
+	it("prints update warnings even when diagnostics cannot be written", async () => {
+		const update = vi.spyOn(DepAgent.prototype, "update").mockResolvedValue(
+			emptyResult({
+				warnings: [
+					"Could not fetch alpha",
+					"Could not write diagnostics log: access denied",
+				],
+			}),
+		);
+		const stdout = vi.spyOn(console, "log").mockImplementation(() => {});
+		const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			await runCli(["node", "depagent", "update", "--no-index"]);
+			expect(stdout.mock.calls.flat().join("\n")).toContain(
+				"No dependency updates reported",
+			);
+			expect(stderr.mock.calls.flat().join("\n")).toContain(
+				"Could not fetch alpha",
+			);
+			expect(stderr.mock.calls.flat().join("\n")).toContain("access denied");
+		} finally {
+			update.mockRestore();
+			stdout.mockRestore();
+			stderr.mockRestore();
+		}
+	});
+	it("parses major strategy shorthand and preserves package selection", async () => {
+		const update = vi
+			.spyOn(DepAgent.prototype, "update")
+			.mockResolvedValue(emptyResult());
+		const output = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			await runCli([
+				"node",
+				"depagent",
+				"update",
+				"--major",
+				"next",
+				"alpha",
+				"--no-index",
+			]);
+			expect(update).toHaveBeenLastCalledWith(
+				expect.objectContaining({
+					allowMajor: true,
+					majorStrategy: "next",
+					packages: ["alpha"],
+				}),
+			);
+			await runCli([
+				"node",
+				"depagent",
+				"update",
+				"--major",
+				"latest",
+				"--no-index",
+			]);
+			expect(update).toHaveBeenLastCalledWith(
+				expect.objectContaining({
+					majorStrategy: "latest",
+					packages: [],
+				}),
+			);
+			await runCli([
+				"node",
+				"depagent",
+				"update",
+				"--major",
+				"alpha",
+				"--no-index",
+			]);
+			expect(update).toHaveBeenLastCalledWith(
+				expect.objectContaining({
+					majorStrategy: undefined,
+					packages: ["alpha"],
+				}),
+			);
+		} finally {
+			update.mockRestore();
+			output.mockRestore();
+		}
+	});
 	it("returns the documented CLI exit codes", () => {
 		expect(exitCodeForResult("check", emptyResult())).toBe(0);
 		expect(
