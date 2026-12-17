@@ -208,11 +208,13 @@ function print(
 	const styled = !json;
 	if (!result.manifests.length) {
 		console.log(
-			result.discoveredManifests > 0
-				? styled
-					? bold("No dependency updates found.")
-					: "No dependency updates found."
-				: "No supported manifests found.",
+			result.warnings.length > 0
+				? "No dependency updates reported; see warnings below."
+				: result.discoveredManifests > 0
+					? styled
+						? bold("No dependency updates found.")
+						: "No dependency updates found."
+					: "No supported manifests found.",
 		);
 	} else {
 		console.log("");
@@ -240,6 +242,33 @@ function print(
 		)
 			console.log("  - no updates found");
 	}
+	if (
+		command === "check" &&
+		result.manifests.some(
+			(manifest) => manifest.minor.length > 0 || manifest.major.length > 0,
+		)
+	) {
+		console.log(
+			"\nTo update dependencies, run from the checked project directory:",
+		);
+		console.log(
+			"  depagent update                # Update minor and patch versions",
+		);
+		console.log(
+			"  depagent update --major next   # Also update to the next major version",
+		);
+		console.log(
+			"  depagent update --major latest # Also update to the latest major version",
+		);
+		if (
+			result.manifests.some(
+				(manifest) =>
+					manifest.ecosystem === "docker" &&
+					(manifest.minor.length > 0 || manifest.major.length > 0),
+			)
+		)
+			console.log("  Add --include-docker to apply Docker image updates.");
+	}
 	for (const change of result.changes) console.log(`Changed: ${change}`);
 	if (result.cooldownExclusions?.length) {
 		console.log(
@@ -261,6 +290,7 @@ function print(
 					: `Completed with ${result.warnings.length} warning(s) or error(s).`
 			}`,
 		);
+		for (const warning of result.warnings) console.error(`- ${warning}`);
 	}
 	if (result.compatibility?.length) {
 		console.error(
@@ -475,7 +505,10 @@ export async function runCli(argv: string[]): Promise<void> {
 		.argument("[packages...]")
 		.option("--json", "output stable machine-readable JSON")
 		.option("--format <format>", "output format: text or json", "text")
-		.option("--major")
+		.option(
+			"--major [strategy]",
+			"allow major updates; optionally select next or latest",
+		)
 		.option(
 			"--major-strategy <strategy>",
 			"major update strategy: next or latest",
@@ -534,7 +567,7 @@ export async function runCli(argv: string[]): Promise<void> {
 			async (
 				packages: string[],
 				options: {
-					major?: boolean;
+					major?: boolean | string;
 					json?: boolean;
 					format: string;
 					majorStrategy?: string;
@@ -559,6 +592,19 @@ export async function runCli(argv: string[]): Promise<void> {
 					includeDocker?: boolean;
 				},
 			) => {
+				const majorArgument =
+					typeof options.major === "string" ? options.major : undefined;
+				const shorthand =
+					majorArgument === "next" || majorArgument === "latest"
+						? majorArgument
+						: undefined;
+				if (majorArgument && !shorthand) packages.unshift(majorArgument);
+				if (
+					shorthand &&
+					options.majorStrategy &&
+					shorthand !== options.majorStrategy
+				)
+					throw new Error("Conflicting major strategies. Choose one strategy.");
 				const manifestPaths = options.manifest ? [options.manifest] : undefined;
 				const resolvedProjectPath = options.path ?? process.cwd();
 				const json = Boolean(options.json) || isJsonFormat(options.format);
@@ -578,7 +624,7 @@ export async function runCli(argv: string[]): Promise<void> {
 					maxDepth: parseDepth(options.depth),
 					ignorePatterns: options.ignore,
 					allowMajor: Boolean(options.major),
-					majorStrategy: parseMajorStrategy(options.majorStrategy),
+					majorStrategy: parseMajorStrategy(options.majorStrategy ?? shorthand),
 					strategy: parseUpdateStrategy(options.strategy),
 					targetMajor: parseTargetMajor(options.targetMajor),
 					rules: options.rule.map(parseRule),
@@ -633,12 +679,11 @@ export async function runCli(argv: string[]): Promise<void> {
 									}
 									if (progress.stage === "install") {
 										if (!installStarted) {
-											console.log("Installing dependencies...");
+											console.log("\nInstalling dependencies...");
 											installStarted = true;
 										}
 										if (progress.message)
 											console.log(`Running: ${progress.message}`);
-										printCheckProgress(progress);
 										return;
 									}
 									if (!packageFilesPrinted && scanCompleted) {
@@ -647,7 +692,7 @@ export async function runCli(argv: string[]): Promise<void> {
 									}
 									if (!updateStarted) {
 										if (progress.totalFiles > 0)
-											console.log("Updating dependencies...");
+											console.log("\nUpdating dependencies...");
 										updateStarted = true;
 									}
 									if (progress.totalFiles > 0) printCheckProgress(progress);
@@ -725,6 +770,10 @@ export async function runCli(argv: string[]): Promise<void> {
 	if (argv.length <= 2) {
 		console.log(`DepAgent ${PACKAGE_VERSION}`);
 		program.outputHelp();
+		return;
+	}
+	if (argv.length === 3 && (argv[2] === "-h" || argv[2] === "--help")) {
+		printDetailedHelp(program);
 		return;
 	}
 	await program.parseAsync(argv);
