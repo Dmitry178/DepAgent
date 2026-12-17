@@ -319,6 +319,22 @@ Status: Completed
 - Add tests for workspace command ordering, manifest-only updates, and native
   command selection.
 
+### Phase 2.16: CLI guidance and diagnostics
+
+Status: Completed
+
+- Accept `--major next` and `--major latest` as shorthand for selecting a major
+  update strategy while retaining `--major-strategy`.
+- Show actionable commands when a major update requires a strategy, with
+  package-specific examples in the diagnostics log.
+- Show update command examples after text-mode checks that find updates,
+  including the Docker opt-in when applicable; preserve JSON output.
+- Display warning details in the CLI and write update diagnostics for warnings
+  from both fresh and cached checks.
+- Separate update and installation stages visually and display each native
+  package-manager command without an installation progress bar.
+- Test strategy parsing, diagnostics, check guidance, and installation output.
+
 ## Technical decisions
 
 The implementation should prefer source-preserving parsers or targeted
