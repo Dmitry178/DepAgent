@@ -5,7 +5,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22.12%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![MCP](https://img.shields.io/badge/MCP-compatible-8A2BE2?logo=anthropic&logoColor=white)](https://modelcontextprotocol.io)
-[![license](https://img.shields.io/github/license/Dmitry178/DepAgent?label=license)](./LICENSE.md)
+[![license](https://img.shields.io/github/license/Dmitry178/DepAgent?label=license)](./LICENSE)
 
 DepAgent checks and updates dependencies across polyglot repositories through
 a CLI or an MCP server. It runs locally, groups results by manifest, and
@@ -92,6 +92,8 @@ depagent update --include-docker
 `--all` also includes manifests without updates. Package names, `--path`, and
 `--manifest` narrow an update; `--include-docker` allows Docker image updates
 to be applied. Docker images are not pulled or rebuilt.
+When updates are found, text-mode `check` shows example update commands to run
+from the checked project directory. JSON output does not include these hints.
 
 To select a version line or allow major updates:
 
@@ -99,10 +101,14 @@ To select a version line or allow major updates:
 depagent update --strategy current-major typescript
 depagent update --major --strategy target-major --target-major 6 typescript
 depagent update --major --major-strategy next
+depagent update --major next
+depagent update --major latest typescript
 ```
 
 When an update spans multiple major versions, select `next` for the next
 available major line or `latest` to update directly to the latest version.
+The optional shorthand immediately after `--major` treats `next` and `latest`
+as strategies; put a package with either name before `--major` to select it.
 For Go modules, moving between different `0.x` minor lines is treated as a
 major-risk update.
 
@@ -122,7 +128,10 @@ environments. With `--no-install`, verification uses the existing
 environment and may not test the updated dependencies.
 
 Installation and lockfile synchronization are best effort: failures are
-reported as warnings and do not undo manifest changes. For Go, `go mod tidy`
+reported as warnings and do not undo manifest changes. Text output shows each
+package-manager command as it runs, without estimating its progress. Warnings
+are displayed in the CLI and recorded in project-local diagnostics when
+possible. For Go, `go mod tidy`
 updates module metadata and downloads needed modules; for Rust, `cargo fetch`
 updates resolution and downloads sources without building the project.
 `--no-sync` is an alias for `--no-install`.
@@ -290,6 +299,7 @@ the tagged commit; normal tag-triggered releases retain provenance.
 
 ## Documentation
 
+- [Documentation index](docs/README.md)
 - [CLI specification](docs/cli-spec.md)
 - [MCP specification](docs/mcp-spec.md)
 - [Architecture](ARCHITECTURE.md)
@@ -299,4 +309,4 @@ the tagged commit; normal tag-triggered releases retain provenance.
 
 ## License
 
-[MIT](LICENSE.md)
+[MIT](LICENSE)
