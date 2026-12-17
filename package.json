@@ -1,12 +1,14 @@
 {
 	"name": "depagent",
-	"version": "0.2.15",
+	"version": "0.2.16",
 	"description": "A local dependency update CLI and MCP server for polyglot repositories.",
+	"license": "MIT",
+	"author": "Dmitry Odegov",
+	"type": "module",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/Dmitry178/DepAgent.git"
 	},
-	"type": "module",
 	"bin": {
 		"depagent": "dist/index.js"
 	},
