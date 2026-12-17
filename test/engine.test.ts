@@ -274,7 +274,7 @@ describe("dependagent engine", () => {
 		for (const options of [{ noCache: true }, {}]) {
 			const result = await agent.update({ projectPath: root, ...options });
 			expect(result.warnings.join("\n")).toContain("registry unavailable");
-			expect(result.logPath).toContain("-update.log");
+			expect(result.logPath).toMatch(/-update(?:-\d+)?\.log$/);
 			expect(await fs.readFile(result.logPath ?? "", "utf8")).toContain(
 				"registry unavailable",
 			);
