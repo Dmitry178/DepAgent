@@ -269,3 +269,15 @@ All notable changes to DepAgent are documented in this file.
 - Keep Docker images unpulled and unbuilt.
 - Run installation before each major-update verification unless it is skipped;
   snapshot rollback does not restore installed dependencies.
+
+## v0.2.16 CLI guidance and diagnostics
+
+- Add `--major next` and `--major latest` shorthand and actionable commands
+  when a major update requires a strategy, including package-specific examples
+  in diagnostics.
+- Show update command examples after text-mode `check` results with updates.
+- Show warning details in the CLI and write update diagnostics for warnings
+  from fresh and cached checks.
+- Separate update and installation stages visually and show package-manager
+  commands without a misleading installation progress bar.
+- Preserve machine-readable JSON output.
