@@ -127,7 +127,9 @@ export class MajorStrategyRequiredError extends Error {
 
 	constructor() {
 		super(
-			"Major update spans more than one major version. Choose majorStrategy 'next' or 'latest' before continuing.",
+			"Major update spans more than one major version. Choose a strategy:\n" +
+				"  depagent update --major next   # Update to the next major version\n" +
+				"  depagent update --major latest # Update to the latest major version",
 		);
 		this.name = "MajorStrategyRequiredError";
 	}
@@ -248,7 +250,11 @@ export class DepAgent {
 					processedFiles: checked.discoveredManifests,
 				});
 			}
-			return await this.applyCheckedResult(checked, options);
+			const result = await this.applyCheckedResult(checked, options);
+			const { logPath: _checkLogPath, ...updateResult } = result;
+			return options.writeLog === false
+				? updateResult
+				: await attachLog(projectPath, "update", updateResult);
 		} catch (error) {
 			if (options.writeLog !== false) {
 				const logPath = await writeThrownLog(
@@ -1020,7 +1026,16 @@ async function writeThrownLog(
 			discoveredManifests: 0,
 			manifests: [],
 			changes: [],
-			warnings: [String(error)],
+			warnings: [
+				String(error),
+				...(error instanceof MajorStrategyRequiredError
+					? [
+							"To update only a specific package, replace <package> with its name:\n" +
+								"  depagent update --major next <package>   # Update only this package to the next major version\n" +
+								"  depagent update --major latest <package> # Update only this package to the latest major version",
+						]
+					: []),
+			],
 		});
 	} catch {
 		// Preserve the original operation error when log storage is unavailable.
