@@ -1,6 +1,7 @@
 import semver from "semver";
 import type {
 	ConstraintKind,
+	DependencyRecord,
 	Ecosystem,
 	MajorStrategy,
 	MajorUpdatePath,
@@ -74,6 +75,17 @@ export function preservePrefix(current: string, latest: string): string {
 	return `${current.slice(0, match.index)}${version}${current.slice(
 		match.index + match[0].length,
 	)}`;
+}
+
+export function updateDependencyRange(
+	dependency: DependencyRecord,
+	latest: string,
+): string {
+	const prefix = dependency.rangePrefix ?? "";
+	return (
+		prefix +
+		preservePrefix(dependency.currentRange.slice(prefix.length), latest)
+	);
 }
 
 export interface MajorVersionSelection {
