@@ -22,7 +22,7 @@ import { PACKAGE_VERSION } from "./version.js";
 
 export { exitCodeForResult };
 
-const VERSION_OUTPUT = `DepAgent ${PACKAGE_VERSION}, https://github.com/Dmitry178/DepAgent, (c) 2026, Dmitry Odegov`;
+const VERSION_OUTPUT = `DepAgent ${PACKAGE_VERSION}, (c) 2026, Dmitry Odegov\nhttps://github.com/Dmitry178/DepAgent`;
 
 function parseDepth(value: string | undefined): number | undefined {
 	if (value === undefined) return undefined;
@@ -652,6 +652,12 @@ export async function runCli(argv: string[]): Promise<void> {
 									if (progress.stage === "cache") {
 										console.log(
 											"Using fresh .depagent/check.json; skipped scanning.",
+										);
+										console.log(
+											"  depagent update --force     # Run a fresh dependency check",
+										);
+										console.log(
+											"  depagent update --no-cache  # Also bypass the discovery cache",
 										);
 										return;
 									}
