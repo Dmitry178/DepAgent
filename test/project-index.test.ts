@@ -5,6 +5,25 @@ import { describe, expect, it } from "vitest";
 import { initializeProject } from "../src/project-index.js";
 
 describe("project initialization", () => {
+	it("allows the project configuration and gitignore to be tracked", async () => {
+		const root = await fs.mkdtemp(path.join(os.tmpdir(), "dependagent-init-"));
+		await initializeProject(root);
+		const gitignorePath = path.join(root, ".depagent", ".gitignore");
+		expect(await fs.readFile(gitignorePath, "utf8")).toBe(
+			"*\n!.gitignore\n!config.toml\n",
+		);
+	});
+
+	it("preserves an existing gitignore even when forcing initialization", async () => {
+		const root = await fs.mkdtemp(path.join(os.tmpdir(), "dependagent-init-"));
+		const directory = path.join(root, ".depagent");
+		await fs.mkdir(directory);
+		const gitignorePath = path.join(directory, ".gitignore");
+		await fs.writeFile(gitignorePath, "*\n", "utf8");
+		await initializeProject(root, { force: true });
+		expect(await fs.readFile(gitignorePath, "utf8")).toBe("*\n");
+	});
+
 	it("adds the excluded Docker ecosystem example when repairing config", async () => {
 		const root = await fs.mkdtemp(path.join(os.tmpdir(), "dependagent-init-"));
 		await initializeProject(root);
