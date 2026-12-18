@@ -286,6 +286,62 @@ describe("dependagent engine", () => {
 		expect(withoutLog.logPath).toBeUndefined();
 	});
 
+	it("checks and updates npm aliases using their registry names", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "depagent-npm-alias-"),
+		);
+		const manifest = path.join(root, "package.json");
+		const source = JSON.stringify(
+			{
+				dependencies: {
+					compiler: "npm:typescript@^6.0.3",
+					scoped: "npm:@scope/lib1.2.3@~1.0.0",
+					pinned: "npm:typescript@6.0.3",
+				},
+			},
+			null,
+			2,
+		);
+		await fs.writeFile(manifest, source);
+		const lookups: string[] = [];
+		const metadata: string[] = [];
+		const agent = new DepAgent({
+			getLatest: async (_ecosystem, name) => {
+				lookups.push(name);
+				return name === "typescript" ? "7.0.0" : "1.1.0";
+			},
+			getVersions: async (_ecosystem, name) =>
+				name === "typescript"
+					? ["6.0.3", "6.1.0", "7.0.0"]
+					: ["1.0.0", "1.1.0"],
+			getMetadata: async (_ecosystem, name) => {
+				metadata.push(name);
+				return { peerDependencies: {} };
+			},
+		});
+		const result = await agent.check({ projectPath: root });
+		expect(result.warnings).toEqual([]);
+		expect(lookups).toEqual(["typescript", "@scope/lib1.2.3", "typescript"]);
+		expect(metadata).toEqual(
+			expect.arrayContaining(["typescript", "@scope/lib1.2.3"]),
+		);
+		await agent.update({ projectPath: root, syncLockfile: false });
+		const updated = await fs.readFile(manifest, "utf8");
+		expect(updated).toContain('"compiler": "npm:typescript@^6.1.0"');
+		expect(updated).toContain('"scoped": "npm:@scope/lib1.2.3@~1.1.0"');
+		expect(updated).toContain('"pinned": "npm:typescript@6.0.3"');
+		await agent.update({
+			projectPath: root,
+			packages: ["compiler"],
+			allowMajor: true,
+			syncLockfile: false,
+			noCache: true,
+		});
+		const majorUpdated = await fs.readFile(manifest, "utf8");
+		expect(majorUpdated).toContain('"compiler": "npm:typescript@^7.0.0"');
+		expect(majorUpdated).toContain('"pinned": "npm:typescript@6.0.3"');
+	});
+
 	it("provides major strategy commands in the error and diagnostics", async () => {
 		const root = await fs.mkdtemp(
 			path.join(os.tmpdir(), "dependagent-major-help-"),
