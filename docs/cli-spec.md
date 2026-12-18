@@ -8,8 +8,10 @@ Shows the DepAgent version and available commands.
 
 ### `depagent init`
 
-Creates `.depagent/config.toml`, `.depagent/index.json`, and an ignored
-`.depagent/.gitignore`, then performs the initial manifest discovery.
+Creates `.depagent/config.toml` and `.depagent/.gitignore`, then performs the
+initial manifest discovery and creates `.depagent/index.json`. The generated
+ignore file excludes local state while allowing itself and `config.toml` to be
+committed. Existing ignore files are not overwritten, including with `--force`.
 
 ### `depagent index`
 
