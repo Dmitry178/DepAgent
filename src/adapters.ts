@@ -74,6 +74,21 @@ class PackageJsonAdapter implements Adapter {
 			if (!values || typeof values !== "object") continue;
 			for (const [name, range] of Object.entries(values)) {
 				if (typeof range !== "string") continue;
+				if (range.startsWith("npm:")) {
+					const alias = range.match(
+						/^(npm:((?:@[^/@\s]+\/)?[^/@\s]+)@)((?:\^|~|=)?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$/,
+					);
+					if (!alias?.[1] || !alias[2] || !alias[3]) continue;
+					const item = createRecord(manifestPath, "npm", name, alias[3]);
+					if (item)
+						result.push({
+							...item,
+							currentRange: range,
+							registryPackageName: alias[2],
+							rangePrefix: alias[1],
+						});
+					continue;
+				}
 				const item = createRecord(manifestPath, "npm", name, range);
 				if (item) result.push(item);
 			}
