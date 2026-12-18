@@ -2,6 +2,34 @@ import { describe, expect, it } from "vitest";
 import { adapters } from "../src/adapters.js";
 
 describe("ecosystem adapters", () => {
+	it("parses npm aliases without confusing package names and versions", () => {
+		const adapter = adapters.find((item) => item.ecosystem === "npm");
+		const source = JSON.stringify({
+			dependencies: {
+				compiler: "npm:typescript@^6.0.3",
+				scoped: "npm:@scope/lib1.2.3@~1.0.0",
+				pinned: "npm:typescript@6.0.3",
+				unsupported: "npm:typescript@latest",
+			},
+		});
+		const records = adapter?.parse(source, "package.json") ?? [];
+		expect(records.map((record) => record.registryPackageName)).toEqual([
+			"typescript",
+			"@scope/lib1.2.3",
+			"typescript",
+		]);
+		expect(records.map((record) => record.currentVersion)).toEqual([
+			"6.0.3",
+			"1.0.0",
+			"6.0.3",
+		]);
+		expect(records.map((record) => record.constraintKind)).toEqual([
+			"range",
+			"range",
+			"pinned",
+		]);
+	});
+
 	it("parses npm dependency sections and preserves the range prefix", () => {
 		const adapter = adapters.find((item) => item.ecosystem === "npm");
 		expect(adapter).toBeDefined();
