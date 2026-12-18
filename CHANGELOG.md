@@ -281,3 +281,10 @@ All notable changes to DepAgent are documented in this file.
 - Separate update and installation stages visually and show package-manager
   commands without a misleading installation progress bar.
 - Preserve machine-readable JSON output.
+
+## v0.2.17 npm alias support
+
+- Support npm aliases with explicit semantic versions, including scoped packages,
+  while preserving alias names and version constraints during updates.
+- Report vulnerability summaries from `npm install` as warnings, include them in
+  diagnostics logs and JSON output, and suggest `npm audit` and `npm audit fix`.
