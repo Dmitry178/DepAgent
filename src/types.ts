@@ -31,6 +31,8 @@ export interface DependencyRecord {
 	manifestPath: string;
 	ecosystem: Ecosystem;
 	packageName: string;
+	registryPackageName?: string;
+	rangePrefix?: string;
 	currentRange: string;
 	currentVersion: string;
 	constraintKind: ConstraintKind;
