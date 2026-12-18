@@ -23,6 +23,20 @@ function emptyResult(
 }
 
 describe("interfaces", () => {
+	it("prints version information on two lines", async () => {
+		const output = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			await runCli(["node", "depagent", "-V"]);
+			expect(output).toHaveBeenCalledWith(
+				expect.stringMatching(
+					/^DepAgent \S+, \(c\) 2026, Dmitry Odegov\nhttps:\/\/github\.com\/Dmitry178\/DepAgent$/,
+				),
+			);
+		} finally {
+			output.mockRestore();
+		}
+	});
+
 	it("prints detailed help for root help flags", async () => {
 		const output = vi.spyOn(console, "log").mockImplementation(() => {});
 		try {
@@ -118,6 +132,36 @@ describe("interfaces", () => {
 			output.mockRestore();
 		}
 	});
+	it("shows cache bypass options only in text output", async () => {
+		const output = vi.spyOn(console, "log").mockImplementation(() => {});
+		const update = vi
+			.spyOn(DepAgent.prototype, "update")
+			.mockImplementation(async (options) => {
+				options?.onProgress?.({
+					stage: "cache",
+					totalFiles: 1,
+					processedFiles: 1,
+				});
+				return emptyResult();
+			});
+		try {
+			await runCli(["node", "depagent", "update", "--no-index"]);
+			expect(output.mock.calls.flat().join("\n")).toContain(
+				"Using fresh .depagent/check.json; skipped scanning.\n" +
+					"  depagent update --force     # Run a fresh dependency check\n" +
+					"  depagent update --no-cache  # Also bypass the discovery cache",
+			);
+			output.mockClear();
+			await runCli(["node", "depagent", "update", "--no-index", "--json"]);
+			expect(output.mock.calls.flat().join("\n")).not.toContain(
+				"depagent update --force",
+			);
+		} finally {
+			update.mockRestore();
+			output.mockRestore();
+		}
+	});
+
 	it("prints installation commands without an installation progress bar", async () => {
 		const output: string[] = [];
 		const stdout = vi
