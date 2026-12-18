@@ -180,7 +180,7 @@ export async function initializeProject(
 	try {
 		await fs.access(gitignorePath);
 	} catch {
-		await fs.writeFile(gitignorePath, "*\n", "utf8");
+		await fs.writeFile(gitignorePath, "*\n!.gitignore\n!config.toml\n", "utf8");
 	}
 	let configExists = true;
 	try {
