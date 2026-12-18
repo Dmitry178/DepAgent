@@ -48,12 +48,15 @@ depagent check   # Find available updates without changing dependencies
 depagent update  # Apply eligible non-pinned updates within the current major version
 ```
 
-By default, an update also runs the relevant native package managers to
-synchronize dependencies and lockfiles. These commands can execute lifecycle
-scripts. Use `depagent update --no-install` to change manifests only.
-Package managers are not needed for checks.
+The npm global executable directory must be on your `PATH`.
 
-Alternatively, run the same commands without a global installation using `npx`:
+Alternatively, install DepAgent in your project as a development dependency:
+
+```bash
+npm install --save-dev depagent
+```
+
+Run the project-local installation with `npx`:
 
 ```bash
 npx depagent init
@@ -62,9 +65,14 @@ npx depagent update --dry-run  # Preview changes without applying them
 npx depagent update
 ```
 
-The npm global executable directory must be on your `PATH` when using a
-global installation. The remaining examples use `depagent`; prefix them with
-`npx` if you did not install it globally.
+You can also use `npx depagent` without adding DepAgent to your project.
+The remaining examples use `depagent`; prefix them with `npx` when using a
+project-local installation or running without installing it.
+
+By default, an update also runs the relevant native package managers to
+synchronize dependencies and lockfiles. These commands can execute lifecycle
+scripts. Use `depagent update --no-install` to change manifests only.
+Package managers are not needed for checks.
 
 ## CLI
 
@@ -75,6 +83,10 @@ Run `depagent` without arguments for available commands, or use
 `depagent <command> --help` for options.
 
 ### Check and update
+
+For npm aliases such as `"compiler": "npm:typescript@^6.0.3"`, DepAgent
+checks the underlying registry package and preserves the alias when updating.
+Aliases with exact versions are pinned; unsupported alias ranges are skipped.
 
 ```bash
 depagent check ./my-project
@@ -136,6 +148,11 @@ updates module metadata and downloads needed modules; for Rust, `cargo fetch`
 updates resolution and downloads sources without building the project.
 `--no-sync` is an alias for `--no-install`.
 
+When `npm install` reports vulnerabilities, DepAgent records its summary as a
+warning and suggests `npm audit` and `npm audit fix`. Review the audit results
+and proposed changes before applying fixes. DepAgent does not run an additional
+audit; npm settings can disable audit reporting during installation.
+
 ### Compatibility
 
 Peer compatibility conflicts are warnings by default. Use
@@ -181,7 +198,9 @@ manifest path. The default discovery depth is five; `--depth` and repeatable
 `depagent init` creates `.depagent/config.toml` and the manifest index.
 `depagent init --force` validates and repairs an existing configuration
 without overwriting its values. The generated `.depagent/.gitignore` ignores
-the directory by default.
+local state while allowing `config.toml` and `.gitignore` to be committed.
+Existing ignore rules are left unchanged. The configuration is intended for
+shared project settings, not secrets.
 
 Persistent project settings can be placed in `.depagent/config.toml`:
 
