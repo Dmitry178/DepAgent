@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 
 export interface LockfileScope {
 	key: string;
@@ -136,6 +137,15 @@ export async function resolveLockfileScope(
 	}
 }
 
+export function npmVulnerabilitySummary(line: string): string | undefined {
+	const clean = stripVTControlCharacters(line).trim();
+	const match =
+		/^(?:found\s+)?(\d+)\s+vulnerabilit(?:y|ies)(?:\s+\([^)\r\n]*\))?\.?$/i.exec(
+			clean,
+		);
+	return match && Number(match[1]) > 0 ? clean.replace(/\.$/, "") : undefined;
+}
+
 export async function runLockfile(
 	scope: LockfileScope,
 	projectPath: string,
@@ -144,9 +154,27 @@ export async function runLockfile(
 	await new Promise<void>((resolve) => {
 		const child = spawn(scope.command, scope.args, {
 			cwd: scope.cwd,
-			stdio: "ignore",
+			stdio: scope.command === "npm" ? ["ignore", "pipe", "pipe"] : "ignore",
 			timeout: 600_000,
 		});
+		const summaries = new Set<string>();
+		for (const stream of [child.stdout, child.stderr]) {
+			if (!stream) continue;
+			stream.setEncoding("utf8");
+			let pending = "";
+			stream.on("data", (chunk: string) => {
+				const lines = (pending + chunk).split(/\r?\n/);
+				pending = (lines.pop() ?? "").slice(-4096);
+				for (const line of lines) {
+					const summary = npmVulnerabilitySummary(line);
+					if (summary) summaries.add(summary);
+				}
+			});
+			stream.on("end", () => {
+				const summary = npmVulnerabilitySummary(pending);
+				if (summary) summaries.add(summary);
+			});
+		}
 		let reported = false;
 		child.on("error", (error: NodeJS.ErrnoException) => {
 			warnings.push(
@@ -156,6 +184,11 @@ export async function runLockfile(
 			resolve();
 		});
 		child.on("close", (code, signal) => {
+			for (const summary of summaries) {
+				warnings.push(
+					`npm (${path.relative(projectPath, scope.cwd) || "."}): ${summary}. Run 'npm audit' for details; review changes before running 'npm audit fix' in that directory.`,
+				);
+			}
 			if (code !== 0 && !reported) {
 				warnings.push(
 					`Warning: '${scope.command}' failed (${signal ? `signal ${signal}` : `exit code ${code}`}); dependency installation failed for ${path.relative(projectPath, scope.cwd) || "."}`,
