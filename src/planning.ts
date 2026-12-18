@@ -1,4 +1,8 @@
-import { classifyUpdate, majorVersionGap, preservePrefix } from "./semver.js";
+import {
+	classifyUpdate,
+	majorVersionGap,
+	updateDependencyRange,
+} from "./semver.js";
 import type {
 	DependencyRecord,
 	MajorUpdatePath,
@@ -79,20 +83,14 @@ export function planManifestUpdates(
 			report.minor.push(minorUpdate);
 			changes.push({
 				update: minorUpdate,
-				nextRange: preservePrefix(
-					item.dependency.currentRange,
-					item.minorVersion,
-				),
+				nextRange: updateDependencyRange(item.dependency, item.minorVersion),
 			});
 		}
 		if (kind === "major") report.major.push(update);
 		else report.minor.push(update);
 		changes.push({
 			update,
-			nextRange: preservePrefix(
-				item.dependency.currentRange,
-				item.latestVersion,
-			),
+			nextRange: updateDependencyRange(item.dependency, item.latestVersion),
 		});
 	}
 
