@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { OperationResult } from "./types.js";
 
-const CHECK_CACHE_SCHEMA_VERSION = 1 as const;
+const CHECK_CACHE_SCHEMA_VERSION = 2 as const;
 const CHECK_CACHE_TTL_MS = 600_000;
 const CHECK_CACHE_FILE = ".depagent/check.json";
 
