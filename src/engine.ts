@@ -26,9 +26,9 @@ import {
 	classifyUpdate,
 	extractVersion,
 	majorVersionGap,
-	preservePrefix,
 	selectVersionForStrategy,
 	semverSatisfies,
+	updateDependencyRange,
 } from "./semver.js";
 import {
 	createSnapshot,
@@ -344,10 +344,7 @@ export class DepAgent {
 			];
 			for (const update of updates) {
 				if (blockedPackages.has(update.packageName)) continue;
-				const nextRange = preservePrefix(
-					update.currentRange,
-					update.latestVersion,
-				);
+				const nextRange = updateDependencyRange(update, update.latestVersion);
 				updatedSource = adapter.replace(updatedSource, update, nextRange);
 				if (updatedSource !== source) {
 					changes.push(
@@ -571,7 +568,7 @@ export class DepAgent {
 					try {
 						const registryLatest = await this.registry.getLatest(
 							dependency.ecosystem,
-							dependency.packageName,
+							dependency.registryPackageName ?? dependency.packageName,
 						);
 						let latestVersion = registryLatest;
 						let versions: string[] | undefined;
@@ -579,12 +576,12 @@ export class DepAgent {
 							const dates =
 								(await this.registry.getPublicationDates?.(
 									dependency.ecosystem,
-									dependency.packageName,
+									dependency.registryPackageName ?? dependency.packageName,
 								)) ?? {};
 							versions = this.registry.getVersions
 								? await this.registry.getVersions(
 										dependency.ecosystem,
-										dependency.packageName,
+										dependency.registryPackageName ?? dependency.packageName,
 									)
 								: [registryLatest];
 							const cutoff = Date.now() - cooldownDays * 86_400_000;
@@ -630,7 +627,7 @@ export class DepAgent {
 							try {
 								versions ??= await this.registry.getVersions(
 									dependency.ecosystem,
-									dependency.packageName,
+									dependency.registryPackageName ?? dependency.packageName,
 								);
 								const currentMajor = selectVersionForStrategy(
 									dependency.currentVersion,
@@ -672,7 +669,7 @@ export class DepAgent {
 								versions ??
 									(await this.registry.getVersions(
 										dependency.ecosystem,
-										dependency.packageName,
+										dependency.registryPackageName ?? dependency.packageName,
 									)),
 								strategy,
 								targetMajor,
@@ -775,7 +772,8 @@ export class DepAgent {
 								const hints = await migrationLookup.call(
 									this.registry,
 									item.dependency.ecosystem,
-									item.dependency.packageName,
+									item.dependency.registryPackageName ??
+										item.dependency.packageName,
 									item.latestVersion,
 									migrationInfo,
 								);
@@ -828,7 +826,7 @@ export class DepAgent {
 						try {
 							const metadata = await this.registry.getMetadata?.(
 								dependency.ecosystem,
-								dependency.packageName,
+								dependency.registryPackageName ?? dependency.packageName,
 								proposedVersion,
 							);
 							if (!metadata) return;
