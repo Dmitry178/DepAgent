@@ -288,3 +288,9 @@ All notable changes to DepAgent are documented in this file.
   while preserving alias names and version constraints during updates.
 - Report vulnerability summaries from `npm install` as warnings, include them in
   diagnostics logs and JSON output, and suggest `npm audit` and `npm audit fix`.
+
+## v0.2.18 Dependency exclusions and concise diagnostics
+
+- Add package exclusions to project configuration and MCP.
+- Document update rules as an alternative to exclusions.
+- Keep detailed CLI warnings in diagnostic logs, with terminal fallback.
