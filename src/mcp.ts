@@ -19,6 +19,12 @@ const input = {
 	ignorePatterns: z.array(z.string()).optional(),
 	manifestPaths: z.array(z.string()).optional(),
 	packages: z.array(z.string()).optional(),
+	excludedPackages: z
+		.array(z.string().min(1))
+		.optional()
+		.describe(
+			"Additionally exclude exact manifest dependency names, including npm alias keys, from DepAgent checks and updates. Persistent exclusions use excluded_packages in .depagent/config.toml. If the user's intent is ambiguous, ask whether to exclude the package completely or allow minor/patch updates with a current-major rule. After applying an exclusion, explain this alternative and that neither option pins the npm version.",
+		),
 	syncLockfile: z
 		.boolean()
 		.optional()
@@ -53,7 +59,10 @@ const input = {
 				targetMajor: z.number().int().nonnegative().optional(),
 			}),
 		)
-		.optional(),
+		.optional()
+		.describe(
+			"Per-operation update strategies, not exclusions. Use current-major to allow minor/patch updates while staying on the current major line. Persistent rules belong in .depagent/config.toml. Per-operation rules replace the configured rules.",
+		),
 	compatibilityPolicy: z.enum(["warn", "reject"]).optional(),
 	testCommand: z
 		.string()
@@ -206,12 +215,13 @@ export function createMcpServer(): McpServer {
 		"check_dependencies",
 		{
 			description:
-				"Recursively scan a project for outdated JavaScript, Python, Go, Rust, and Docker dependencies. Use this tool whenever the user asks to check package or dependency versions, or to find outdated dependencies, instead of running package-manager-specific commands directly. Results are grouped by manifest path and divided into minor, major, and pinned updates. This tool never changes files. Migration sources are not fetched unless migrationInfo is explicitly set to links or content.",
+				"Recursively scan a project for outdated JavaScript, Python, Go, Rust, and Docker dependencies. Persistent package exclusions are configured with excluded_packages in .depagent/config.toml; use the manifest name for npm aliases. excludedPackages adds one-off exclusions. If an exclusion request is ambiguous, ask whether to exclude the package or allow minor/patch updates with a current-major rule. After applying an exclusion explain that alternative and that neither option pins the npm version. Results are grouped by manifest path. Migration sources are not fetched unless explicitly requested.",
 			inputSchema: {
 				projectPath: z.string().optional(),
 				maxDepth: z.number().int().nonnegative().optional(),
 				ignorePatterns: z.array(z.string()).optional(),
 				manifestPaths: z.array(z.string()).optional(),
+				excludedPackages: input.excludedPackages,
 				refreshCache: z.boolean().optional(),
 				includeAll: z.boolean().optional(),
 				refreshIndex: z.boolean().optional(),
