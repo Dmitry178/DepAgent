@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { exitCodeForResult, runCli } from "../src/cli.js";
 import { DepAgent } from "../src/engine.js";
 import { createMcpServer } from "../src/mcp.js";
+import { RegistryService } from "../src/registries.js";
 import type { OperationResult } from "../src/types.js";
 
 function emptyResult(
@@ -241,6 +242,61 @@ describe("interfaces", () => {
 			stderr.mockRestore();
 		}
 	});
+
+	it("summarizes logged warnings in check and update text while retaining JSON details", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-cli-logged-warnings-"),
+		);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"dependencies":{"alpha":"^1.0.0","beta":"^1.0.0"}}',
+		);
+		const latest = vi
+			.spyOn(RegistryService.prototype, "getLatest")
+			.mockRejectedValue(new Error("network timeout"));
+		const metadata = vi
+			.spyOn(RegistryService.prototype, "getMetadata")
+			.mockResolvedValue({ peerDependencies: {} });
+		const stdout = vi.spyOn(console, "log").mockImplementation(() => {});
+		const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+		const progress = vi
+			.spyOn(process.stdout, "write")
+			.mockImplementation(() => true);
+		try {
+			await runCli(["node", "depagent", "init", "--path", root]);
+			for (const command of ["check", "update"]) {
+				stdout.mockClear();
+				stderr.mockClear();
+				await runCli(
+					command === "check"
+						? ["node", "depagent", command, root, "--no-index"]
+						: ["node", "depagent", command, "--path", root, "--no-index"],
+				);
+				const output = stdout.mock.calls.flat().join("\n");
+				const errors = stderr.mock.calls.flat().join("\n");
+				expect(output).toContain("No dependency updates reported");
+				expect(errors).toContain("Completed with 2 warning(s) or error(s).");
+				expect(errors).not.toContain("Could not check npm package");
+				const logPath = errors.match(/(\/[^\s]+\.log)/)?.[1];
+				expect(logPath).toBeDefined();
+				const log = await fs.readFile(logPath ?? "", "utf8");
+				expect(log).toContain('Could not check npm package "alpha"');
+				expect(log).toContain('Could not check npm package "beta"');
+				expect(log).toContain("network timeout");
+			}
+			stdout.mockClear();
+			await runCli(["node", "depagent", "check", root, "--no-index", "--json"]);
+			const json: unknown = JSON.parse(stdout.mock.calls.flat().join("\n"));
+			expect(JSON.stringify(json)).toContain("Could not check npm package");
+			expect(JSON.stringify(json)).toContain("network timeout");
+		} finally {
+			latest.mockRestore();
+			metadata.mockRestore();
+			stdout.mockRestore();
+			stderr.mockRestore();
+			progress.mockRestore();
+		}
+	});
 	it("parses major strategy shorthand and preserves package selection", async () => {
 		const update = vi
 			.spyOn(DepAgent.prototype, "update")
@@ -364,6 +420,13 @@ describe("interfaces", () => {
 			expect(check?.inputSchema.properties?.refreshCache).toBeDefined();
 			expect(check?.inputSchema.properties?.includeAll).toBeDefined();
 			expect(check?.inputSchema.properties?.refreshIndex).toBeDefined();
+			expect(check?.inputSchema.properties?.excludedPackages).toBeDefined();
+			expect(
+				JSON.stringify(check?.inputSchema.properties?.excludedPackages),
+			).toContain("current-major");
+			expect(JSON.stringify(check?.inputSchema.properties?.rules)).toContain(
+				"replace the configured rules",
+			);
 			const major = result.tools.find(
 				(tool) => tool.name === "update_major_dependencies",
 			);
@@ -374,6 +437,7 @@ describe("interfaces", () => {
 			expect(major?.inputSchema.properties?.strategy).toBeDefined();
 			expect(major?.inputSchema.properties?.targetMajor).toBeDefined();
 			expect(major?.inputSchema.properties?.rules).toBeDefined();
+			expect(major?.inputSchema.properties?.excludedPackages).toBeDefined();
 			const previewRoot = await fs.mkdtemp(
 				path.join(os.tmpdir(), "dependagent-mcp-preview-"),
 			);
@@ -388,6 +452,65 @@ describe("interfaces", () => {
 		} finally {
 			await client.close();
 			await server.close();
+		}
+	});
+
+	it("honors persistent and one-off exclusions through MCP check and update", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-mcp-exclude-"),
+		);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"dependencies":{"alias":"npm:typescript@^6.0.3","other":"^1.0.0"}}',
+		);
+		await fs.mkdir(path.join(root, ".depagent"));
+		await fs.writeFile(
+			path.join(root, ".depagent", "config.toml"),
+			'excluded_packages = ["alias"]\n',
+		);
+		const latest = vi
+			.spyOn(RegistryService.prototype, "getLatest")
+			.mockResolvedValue("1.1.0");
+		const metadata = vi
+			.spyOn(RegistryService.prototype, "getMetadata")
+			.mockResolvedValue({ peerDependencies: {} });
+		const server = createMcpServer();
+		const client = new Client({ name: "test-client", version: "1.0.0" });
+		const [clientTransport, serverTransport] =
+			InMemoryTransport.createLinkedPair();
+		await Promise.all([
+			server.connect(serverTransport),
+			client.connect(clientTransport),
+		]);
+		try {
+			for (const name of [
+				"check_dependencies",
+				"update_minor_dependencies",
+				"update_major_dependencies",
+			]) {
+				const response = await client.callTool({
+					name,
+					arguments: {
+						projectPath: root,
+						excludedPackages: ["other"],
+						confirmMajor: true,
+						syncLockfile: false,
+					},
+				});
+				expect(response.isError).not.toBe(true);
+				expect(JSON.stringify(response.content)).not.toContain("alias");
+				expect(JSON.stringify(response.content)).not.toContain("other");
+			}
+			expect(latest).not.toHaveBeenCalled();
+			expect(metadata).not.toHaveBeenCalled();
+			expect(
+				await fs.readFile(path.join(root, "package.json"), "utf8"),
+			).toContain("npm:typescript@^6.0.3");
+		} finally {
+			await client.close();
+			await server.close();
+			latest.mockRestore();
+			metadata.mockRestore();
 		}
 	});
 
