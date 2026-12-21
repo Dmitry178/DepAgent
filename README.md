@@ -209,6 +209,7 @@ max_depth = 5
 ignore_patterns = ["examples/**"]
 excluded_directories = ["generated/**"]
 excluded_ecosystems = ["docker"]
+excluded_packages = ["typescript-deprecation"]
 # manifests = ["apps/web/package.json", "services/api/pyproject.toml"]
 compatibility_policy = "warn"
 migration_info = "none"
@@ -227,6 +228,50 @@ rules for different strategies or major lines. Manifest paths must stay inside
 the project. Excluded directories and ecosystems are omitted from both
 discovery and indexing. Cooldown excludes recently published major, minor, and
 patch releases from selection and reports the exclusions.
+
+### Exclude a dependency from checks and updates
+
+To keep the npm alias `"typescript-deprecation": "npm:typescript@^6.0.3"`
+out of DepAgent checks and updates, add this top-level setting to the existing
+`.depagent/config.toml` (create the file if needed):
+
+```toml
+excluded_packages = ["typescript-deprecation"]
+```
+
+Use the **dependency name written in the manifest**, not the registry target
+(`typescript` in this example). Names are exact and case-sensitive, not glob
+patterns. The exclusion applies to every matching name in every discovered
+manifest and ecosystem, including explicitly selected packages, CLI and MCP
+checks, minor and major updates, and major previews. Excluded dependencies are
+not looked up as update candidates or listed as updates, even with `includeAll`.
+Other packages may still mention an excluded dependency in peer compatibility
+diagnostics. This setting does not edit the manifest or prevent the package
+manager from resolving or changing a version allowed by its range; use an exact
+manifest version and an appropriate lockfile if actual version pinning is needed.
+Existing `rules` select update strategies; they are not exclusions.
+
+For a single MCP operation, `excludedPackages: ["typescript-deprecation"]`
+adds to (and does not override) the persistent exclusions.
+
+**Alternative: allow minor and patch updates.** If the intent is to keep
+updating the alias without moving to the next major version, do not exclude it.
+Instead, use this persistent rule:
+
+```toml
+[[rules]]
+manifest_path = "package.json"
+packages = ["typescript-deprecation"]
+strategy = "current-major"
+```
+
+For example, this permits updates from 6.0.3 to 6.1.0 but not to 7.1.2.
+`current-major` follows the version currently in the manifest; it does not
+permanently select major 6 or pin the npm version. Exclusions take precedence
+over rules. Agents should clarify ambiguous requests to "exclude" or "pin" a
+package: ask whether to omit it from DepAgent, allow only minor/patch updates,
+or pin an exact version in the package manager. After excluding a package,
+explain that it is excluded from DepAgent and mention the rule alternative.
 
 One-off and safety-sensitive choices such as `--major`, `--dry-run`,
 `--test-cmd`, and `--rollback` remain command or MCP parameters. Migration
