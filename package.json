@@ -1,6 +1,6 @@
 {
 	"name": "depagent",
-	"version": "0.2.17",
+	"version": "0.2.18",
 	"description": "A local dependency update CLI and MCP server for polyglot repositories.",
 	"license": "MIT",
 	"author": "Dmitry Odegov",
