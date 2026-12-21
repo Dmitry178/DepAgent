@@ -108,6 +108,11 @@ discovered paths are sorted.
 
 The repository configuration is stored in `.depagent/config.toml`:
 
+`excluded_packages` lists exact manifest dependency names to omit from check
+and update candidates across ecosystems. npm aliases match their manifest key,
+not the registry target. MCP `excludedPackages` adds one-off exclusions to the
+repository configuration; both interfaces use the same engine and cache key.
+
 ```toml
 max_depth = 5
 ignore_patterns = ["examples/**"]
