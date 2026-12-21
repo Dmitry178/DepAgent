@@ -58,6 +58,7 @@ interface RepositoryConfig {
 	ignore?: string[];
 	excludedDirectories?: string[];
 	excludedEcosystems?: Ecosystem[];
+	excludedPackages?: string[];
 	maxDepth?: number;
 	rules?: UpdateRule[];
 	compatibilityPolicy?: CompatibilityPolicy;
@@ -185,7 +186,7 @@ async function readConfig(
 	} catch (error) {
 		throw new ManifestConfigurationError(
 			"CONFIG_INVALID",
-			`invalid JSON in ${path.basename(configPath)}: ${String(error)}`,
+			`invalid TOML in ${path.basename(configPath)}: ${String(error)}`,
 		);
 	}
 	if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -202,6 +203,8 @@ async function readConfig(
 		"excludedDirectories",
 		"excluded_ecosystems",
 		"excludedEcosystems",
+		"excluded_packages",
+		"excludedPackages",
 		"maxDepth",
 		"manifest_paths",
 		"ignore_patterns",
@@ -293,6 +296,20 @@ async function readConfig(
 				"excluded_ecosystems must be an array of supported ecosystem names",
 			);
 		config.excludedEcosystems = excludedEcosystems as Ecosystem[];
+	}
+	const excludedPackages = record.excludedPackages ?? record.excluded_packages;
+	if (excludedPackages !== undefined) {
+		if (
+			!Array.isArray(excludedPackages) ||
+			excludedPackages.some(
+				(item) => typeof item !== "string" || item.trim().length === 0,
+			)
+		)
+			throw new ManifestConfigurationError(
+				"CONFIG_INVALID",
+				"excluded_packages must be an array of non-empty strings",
+			);
+		config.excludedPackages = excludedPackages;
 	}
 	const maxDepth = record.maxDepth ?? record.max_depth;
 	if (maxDepth !== undefined) {
@@ -422,6 +439,7 @@ async function readConfig(
 export async function readRepositoryConfig(projectRoot: string): Promise<{
 	excludedDirectories?: string[];
 	excludedEcosystems?: Ecosystem[];
+	excludedPackages?: string[];
 	rules?: UpdateRule[];
 	compatibilityPolicy?: CompatibilityPolicy;
 	migrationInfo?: MigrationInfoMode;
