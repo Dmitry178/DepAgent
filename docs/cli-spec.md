@@ -147,4 +147,7 @@ With `--test-cmd`, major updates are applied one at a time. Snapshots are stored
 under `.depagent/snapshots/<date-time>/`; `--rollback` is required before files
 are restored after a failed verification. Successful snapshots are removed.
 Warnings and errors are written to `.depagent/logs/<date-time>-<command>.log`.
-The human-readable output shows only the count and path to the diagnostics log.
+The human-readable output shows only the warning count and path to the
+diagnostics log. If the log cannot be written, warnings are shown in the
+terminal instead so their details are not lost. JSON output retains detailed
+diagnostics.
