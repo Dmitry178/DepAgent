@@ -209,7 +209,7 @@ function print(
 	if (!result.manifests.length) {
 		console.log(
 			result.warnings.length > 0
-				? "No dependency updates reported; see warnings below."
+				? "No dependency updates reported; the operation completed with warnings."
 				: result.discoveredManifests > 0
 					? styled
 						? bold("No dependency updates found.")
@@ -290,7 +290,8 @@ function print(
 					: `Completed with ${result.warnings.length} warning(s) or error(s).`
 			}`,
 		);
-		for (const warning of result.warnings) console.error(`- ${warning}`);
+		if (!result.logPath)
+			for (const warning of result.warnings) console.error(`- ${warning}`);
 	}
 	if (result.compatibility?.length) {
 		console.error(
