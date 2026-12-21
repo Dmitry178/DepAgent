@@ -60,6 +60,9 @@ function checkOptionsForCache(
 		ignorePatterns: options.ignorePatterns ?? [],
 		manifestPaths: options.manifestPaths,
 		packages: options.packages?.length ? options.packages : undefined,
+		excludedPackages: options.excludedPackages?.length
+			? options.excludedPackages
+			: undefined,
 		majorStrategy: options.majorStrategy,
 		strategy: options.strategy,
 		targetMajor: options.targetMajor,
@@ -76,6 +79,7 @@ export interface OperationOptions {
 	ignorePatterns?: string[];
 	manifestPaths?: string[];
 	packages?: string[];
+	excludedPackages?: string[];
 	allowMajor?: boolean;
 	dryRun?: boolean;
 	syncLockfile?: boolean;
@@ -477,6 +481,10 @@ export class DepAgent {
 		const projectPath = path.resolve(options.projectPath ?? process.cwd());
 		const repositoryConfig = await readRepositoryConfig(projectPath);
 		const rules = options.rules ?? repositoryConfig.rules;
+		const excludedPackages = new Set([
+			...(repositoryConfig.excludedPackages ?? []),
+			...(options.excludedPackages ?? []),
+		]);
 		const compatibilityPolicy =
 			options.compatibilityPolicy ??
 			repositoryConfig.compatibilityPolicy ??
@@ -541,7 +549,9 @@ export class DepAgent {
 				);
 				continue;
 			}
-			const activeDependencies = dependencies.filter((item) => !item.pinned);
+			const activeDependencies = dependencies.filter(
+				(item) => !item.pinned && !excludedPackages.has(item.packageName),
+			);
 			const filtered = options.packages?.length
 				? activeDependencies.filter((item) =>
 						options.packages?.includes(item.packageName),
@@ -819,57 +829,62 @@ export class DepAgent {
 				.join("/");
 			if (this.registry.getMetadata) {
 				await Promise.all(
-					dependencies.map(async (dependency) => {
-						const proposedVersion =
-							proposedVersions.get(dependency.packageName) ??
-							dependency.currentVersion;
-						try {
-							const metadata = await this.registry.getMetadata?.(
-								dependency.ecosystem,
-								dependency.registryPackageName ?? dependency.packageName,
-								proposedVersion,
-							);
-							if (!metadata) return;
-							for (const [peerPackageName, requiredRange] of Object.entries(
-								metadata.peerDependencies,
-							)) {
-								const peerVersion = proposedVersions.get(peerPackageName);
-								const valid =
-									peerVersion !== undefined &&
-									semverSatisfies(peerVersion, requiredRange);
-								if (valid) continue;
-								const issue: CompatibilityIssue = {
-									manifestPath: reportPath,
-									packageName: dependency.packageName,
-									peerPackageName,
-									requiredRange,
-									currentVersion: dependency.currentVersion,
-									proposedVersion: peerVersion,
-									message:
-										peerVersion === undefined
-											? `${dependency.packageName}@${proposedVersion} requires peer ${peerPackageName}@${requiredRange}, but it is not declared`
-											: `${dependency.packageName}@${proposedVersion} requires peer ${peerPackageName}@${requiredRange}, but proposed ${peerPackageName}@${peerVersion} is incompatible`,
-								};
-								compatibility.push(issue);
-								warnings.push(
-									`Compatibility conflict in ${reportPath}: ${issue.message}`,
+					dependencies
+						.filter(
+							(dependency) => !excludedPackages.has(dependency.packageName),
+						)
+						.map(async (dependency) => {
+							const proposedVersion =
+								proposedVersions.get(dependency.packageName) ??
+								dependency.currentVersion;
+							try {
+								const metadata = await this.registry.getMetadata?.(
+									dependency.ecosystem,
+									dependency.registryPackageName ?? dependency.packageName,
+									proposedVersion,
 								);
-								if (compatibilityPolicy === "reject") {
-									blockedPackages.add(dependency.packageName);
-									if (
-										candidates.some(
-											(item) => item.dependency.packageName === peerPackageName,
+								if (!metadata) return;
+								for (const [peerPackageName, requiredRange] of Object.entries(
+									metadata.peerDependencies,
+								)) {
+									const peerVersion = proposedVersions.get(peerPackageName);
+									const valid =
+										peerVersion !== undefined &&
+										semverSatisfies(peerVersion, requiredRange);
+									if (valid) continue;
+									const issue: CompatibilityIssue = {
+										manifestPath: reportPath,
+										packageName: dependency.packageName,
+										peerPackageName,
+										requiredRange,
+										currentVersion: dependency.currentVersion,
+										proposedVersion: peerVersion,
+										message:
+											peerVersion === undefined
+												? `${dependency.packageName}@${proposedVersion} requires peer ${peerPackageName}@${requiredRange}, but it is not declared`
+												: `${dependency.packageName}@${proposedVersion} requires peer ${peerPackageName}@${requiredRange}, but proposed ${peerPackageName}@${peerVersion} is incompatible`,
+									};
+									compatibility.push(issue);
+									warnings.push(
+										`Compatibility conflict in ${reportPath}: ${issue.message}`,
+									);
+									if (compatibilityPolicy === "reject") {
+										blockedPackages.add(dependency.packageName);
+										if (
+											candidates.some(
+												(item) =>
+													item.dependency.packageName === peerPackageName,
+											)
 										)
-									)
-										blockedPackages.add(peerPackageName);
+											blockedPackages.add(peerPackageName);
+									}
 								}
+							} catch (error) {
+								warnings.push(
+									`Could not read peer dependency metadata for ${dependency.ecosystem} package "${dependency.packageName}": ${String(error)}`,
+								);
 							}
-						} catch (error) {
-							warnings.push(
-								`Could not read peer dependency metadata for ${dependency.ecosystem} package "${dependency.packageName}": ${String(error)}`,
-							);
-						}
-					}),
+						}),
 				);
 			}
 			const plan = planManifestUpdates(
