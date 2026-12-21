@@ -46,6 +46,7 @@ Input:
 	"maxDepth": "number, optional",
 	"ignorePatterns": ["string, optional"],
 	"manifestPaths": ["string, optional"],
+	"excludedPackages": ["string, optional"],
 	"refreshCache": "boolean, optional",
 	"refreshIndex": "boolean, optional",
 	"includeAll": "boolean, optional",
@@ -57,6 +58,36 @@ Input:
 ```
 
 When `refreshCache` is `true`, the existing discovery cache is ignored and replaced after a successful scan.
+
+`excludedPackages` adds exact, case-sensitive manifest dependency names to the
+persistent `excluded_packages` array in `.depagent/config.toml`. For npm aliases
+use the alias key, e.g. `typescript-deprecation`, not the target `typescript`.
+This applies across manifests and ecosystems, including major previews and
+explicit package selections. Excluded packages are not update candidates;
+peer compatibility diagnostics for other packages can still refer to them.
+For persistent exclusion use `excluded_packages`, not `rules` or `ignorePatterns`.
+
+Agent guidance: when a request to exclude or pin a dependency is ambiguous,
+ask whether the user wants it omitted from DepAgent checks and updates, wants
+minor/patch updates only, or wants an exact package-manager version. After
+applying an exclusion, explain that it affects DepAgent, not npm, and mention
+the `current-major` rule as an alternative that allows minor/patch updates.
+Do not silently replace an explicit exclusion with a rule. Neither a rule nor
+an exclusion pins the version installed by npm.
+
+For a persistent current-major rule for an npm alias, use its manifest key:
+
+```toml
+[[rules]]
+manifest_path = "package.json"
+packages = ["typescript-deprecation"]
+strategy = "current-major"
+```
+
+Remove the alias from `excluded_packages` to let the rule take effect.
+`current-major` tracks the current major version rather than permanently
+pinning a specific major. MCP `rules` apply to one operation and replace, rather
+than merge with, configured rules.
 
 ## `update_minor_dependencies`
 
@@ -75,6 +106,7 @@ Input:
 	"projectPath": "string, optional",
 	"manifestPaths": ["string, optional"],
 	"packages": ["string, optional"],
+	"excludedPackages": ["string, optional"],
 	"syncLockfile": "boolean, default true",
 	"maxDepth": "number, optional",
 	"ignorePatterns": ["string, optional"],
@@ -99,6 +131,7 @@ Input:
 	"projectPath": "string, optional",
 	"manifestPaths": ["string, optional"],
 	"packages": ["string, optional"],
+	"excludedPackages": ["string, optional"],
 	"syncLockfile": "boolean, default true",
 	"maxDepth": "number, optional",
 	"ignorePatterns": ["string, optional"],
