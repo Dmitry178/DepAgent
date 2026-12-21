@@ -5,6 +5,148 @@ import { describe, expect, it } from "vitest";
 import { DepAgent } from "../src/engine.js";
 
 describe("dependagent engine", () => {
+	it("allows an npm alias to update within its current major under a persistent rule", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-alias-current-major-"),
+		);
+		const manifest = path.join(root, "package.json");
+		await fs.writeFile(
+			manifest,
+			'{"dependencies":{"typescript-deprecation":"npm:typescript@^6.0.3"}}',
+		);
+		await fs.mkdir(path.join(root, ".depagent"));
+		await fs.writeFile(
+			path.join(root, ".depagent", "config.toml"),
+			'[[rules]]\nmanifest_path = "package.json"\npackages = ["typescript-deprecation"]\nstrategy = "current-major"\n',
+		);
+		const agent = new DepAgent({
+			getLatest: async () => "7.1.2",
+			getVersions: async () => ["6.0.3", "6.1.0", "7.1.2"],
+		});
+		const checked = await agent.check({ projectPath: root });
+		expect(checked.manifests[0]?.minor[0]?.latestVersion).toBe("6.1.0");
+		expect(checked.manifests[0]?.major).toEqual([]);
+		await agent.update({
+			projectPath: root,
+			allowMajor: true,
+			majorStrategy: "latest",
+			syncLockfile: false,
+		});
+		expect(await fs.readFile(manifest, "utf8")).toContain(
+			"npm:typescript@^6.1.0",
+		);
+	});
+
+	it("excludes manifest names including npm aliases from checks and updates, even after a cached check", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-excluded-packages-"),
+		);
+		const manifest = path.join(root, "package.json");
+		await fs.writeFile(
+			manifest,
+			'{"dependencies":{"typescript-deprecation":"npm:typescript@^6.0.3","typescript":"^6.0.3","other":"^1.0.0"}}',
+		);
+		await fs.mkdir(path.join(root, ".depagent"));
+		const calls: string[] = [];
+		const agent = new DepAgent({
+			getLatest: async (_ecosystem, name) => {
+				calls.push(name);
+				return name === "typescript" ? "6.1.0" : "1.1.0";
+			},
+			getMetadata: async (_ecosystem, name) => {
+				calls.push(`metadata:${name}`);
+				return { peerDependencies: {} };
+			},
+		});
+		await agent.check({ projectPath: root });
+		await fs.writeFile(
+			path.join(root, ".depagent", "config.toml"),
+			'excluded_packages = ["typescript-deprecation"]\n',
+		);
+		calls.length = 0;
+		const checked = await agent.check({ projectPath: root, includeAll: true });
+		expect(checked.manifests[0]?.minor.map((item) => item.packageName)).toEqual(
+			["typescript", "other"],
+		);
+		expect(calls.filter((name) => name === "typescript")).toHaveLength(1);
+		expect(calls.filter((name) => name === "metadata:typescript")).toHaveLength(
+			1,
+		);
+		await agent.update({
+			projectPath: root,
+			allowMajor: true,
+			syncLockfile: false,
+		});
+		const result = await fs.readFile(manifest, "utf8");
+		expect(result).toContain(
+			'"typescript-deprecation":"npm:typescript@^6.0.3"',
+		);
+		expect(result).toContain('"typescript":"^6.1.0"');
+		expect(result).toContain('"other":"^1.1.0"');
+	});
+
+	it("combines one-off exclusions with persistent exclusions and invalidates the check cache", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-exclude-once-"),
+		);
+		await fs.writeFile(
+			path.join(root, "package.json"),
+			'{"dependencies":{"alpha":"^1.0.0","beta":"^1.0.0"}}',
+		);
+		await fs.mkdir(path.join(root, ".depagent"));
+		await fs.writeFile(
+			path.join(root, ".depagent", "config.toml"),
+			'excluded_packages = ["alpha"]\n',
+		);
+		const agent = new DepAgent({ getLatest: async () => "1.1.0" });
+		await agent.check({ projectPath: root });
+		await agent.update({
+			projectPath: root,
+			excludedPackages: ["beta"],
+			syncLockfile: false,
+		});
+		expect(
+			await fs.readFile(path.join(root, "package.json"), "utf8"),
+		).toContain('"beta":"^1.0.0"');
+	});
+
+	it("does not reuse a cached update plan after persistent exclusions change", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-exclude-config-cache-"),
+		);
+		const manifest = path.join(root, "package.json");
+		await fs.writeFile(
+			manifest,
+			'{"dependencies":{"alpha":"^1.0.0","beta":"^1.0.0"}}',
+		);
+		const agent = new DepAgent({ getLatest: async () => "1.1.0" });
+		await agent.check({ projectPath: root });
+		await fs.writeFile(
+			path.join(root, ".depagent", "config.toml"),
+			'excluded_packages = ["alpha"]\n',
+		);
+		await agent.update({ projectPath: root, syncLockfile: false });
+		const result = await fs.readFile(manifest, "utf8");
+		expect(result).toContain('"alpha":"^1.0.0"');
+		expect(result).toContain('"beta":"^1.1.0"');
+	});
+
+	it("rejects malformed package exclusions", async () => {
+		const root = await fs.mkdtemp(
+			path.join(os.tmpdir(), "dependagent-exclude-invalid-"),
+		);
+		await fs.mkdir(path.join(root, ".depagent"));
+		await fs.writeFile(
+			path.join(root, ".depagent", "config.toml"),
+			'excluded_packages = [""]\n',
+		);
+		await expect(
+			new DepAgent().check({ projectPath: root, writeLog: false }),
+		).rejects.toThrow(
+			"excluded_packages must be an array of non-empty strings",
+		);
+	});
+
 	it("installs a workspace once after every changed manifest has been written", async () => {
 		const root = await fs.mkdtemp(
 			path.join(os.tmpdir(), "dependagent-install-workspace-"),
